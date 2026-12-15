@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Dark Souls-style directional locomotion controller for the Knight.
 ## - Character always faces the third-person camera yaw.
 ## - Standing still while rotating the camera plays Turn_Left / Turn_Right steps.
+## - Pressing C / Ctrl toggles Crouch_Idle (moving automatically stands up to Walk/Run).
 ## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
 ## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
 ##   pure lateral strafe (A/D) or backward (S) always slows down to walk/strafe speed.
@@ -30,6 +31,7 @@ var _turn_blend: float = 0.0
 var _turn_target: float = 0.0
 var _turn_hold_timer: float = 0.0
 var _prev_cam_yaw: float = 0.0
+var _is_crouching: bool = false
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -42,6 +44,20 @@ func _ready() -> void:
 		_playback.start(&"Idle")
 	if camera_pivot:
 		_prev_cam_yaw = camera_pivot.yaw
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("crouch"):
+		_is_crouching = not _is_crouching
+		get_viewport().set_input_as_handled()
+
+
+func set_crouching(enabled: bool) -> void:
+	_is_crouching = enabled
+
+
+func is_crouching() -> bool:
+	return _is_crouching
 
 
 func set_simulated_input(dir: Vector2, sprint: bool = false) -> void:
@@ -88,15 +104,16 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
 	var is_moving: bool = input_dir.length() > 0.05
+	if is_moving:
+		_is_crouching = false
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 
-	# Detect turn-in-place when standing still and rotating the camera left/right
+	# Detect turn-in-place when standing still (not crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not is_moving and camera_pivot:
+	if not is_moving and not _is_crouching and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
-			# Godot +yaw = Left (-1.0 in BlendSpace1D), -yaw = Right (+1.0 in BlendSpace1D)
 			_turn_target = -1.0 if active_turn > 0.0 else 1.0
 		else:
 			_turn_hold_timer = maxf(0.0, _turn_hold_timer - delta)
@@ -130,7 +147,7 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 5. Drive AnimationTree StateMachine (Idle / Turn / Walk / Run)
+	# 5. Drive AnimationTree StateMachine (Idle / Crouch / Turn / Walk / Run)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
@@ -142,6 +159,8 @@ func _physics_process(delta: float) -> void:
 			_playback.travel(&"Run")
 		elif is_moving:
 			_playback.travel(&"Walk")
+		elif _is_crouching:
+			_playback.travel(&"Crouch")
 		elif is_turning:
 			_playback.travel(&"Turn")
 		else:

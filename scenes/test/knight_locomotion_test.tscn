@@ -182,7 +182,7 @@ player_path = NodePath("../KnightPlayer")
 [node name="Panel" type="PanelContainer" parent="LocomotionHUD"]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 620.0
+offset_right = 730.0
 offset_bottom = 92.0
 
 [node name="Margin" type="MarginContainer" parent="LocomotionHUD/Panel"]
@@ -197,7 +197,7 @@ layout_mode = 2
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
-text = "WASD: Andar (Strafe)  |  Shift + W: Correr  |  Mouse: Girar Câmera  |  ESC: Mouse"
+text = "WASD: Andar  |  Shift + W: Correr  |  C / Ctrl: Agachar  |  Mouse: Câmera  |  ESC: Mouse"
 
 [node name="StatusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
