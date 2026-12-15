@@ -1,12 +1,14 @@
 class_name KnightPlayer
 extends CharacterBody3D
 ## Dark Souls-style directional locomotion controller for the Knight.
-## The character always faces the third-person camera yaw, walks/strafes in all
-## directions via BlendSpace2D, and sprints forward (slowing back to strafe
-## walk whenever moving sideways or backward).
+## - Character always faces the third-person camera yaw.
+## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
+## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
+##   pure lateral strafe (A/D) or backward (S) always slows down to walk/strafe speed.
 
 @export var walk_speed: float = 2.15
 @export var run_speed: float = 4.65
+@export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
 @export var strafe_speed_scale: float = 0.68
 @export var ground_acceleration: float = 14.0
@@ -71,11 +73,9 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
 	var is_moving: bool = input_dir.length() > 0.05
-	# Strafe-lock rule: going sideways (or backward) while holding sprint drops speed
-	# back to strafe/walk speed and plays the side-walk animation!
-	var is_strafing: bool = absf(input_dir.x) > 0.25
-	var is_moving_forward: bool = input_dir.y > 0.35
-	var is_running: bool = is_moving and wants_sprint and is_moving_forward and not is_strafing
+	# Forward-only sprint (allows Forward + Forward-Left + Forward-Right);
+	# pure sideways (A/D) or backward (S) always stays in slow Walk/Strafe!
+	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 
 	# 4. Compute movement vector relative to Knight's facing direction (-Z forward, +X right)
 	var forward_dir: Vector3 = -transform.basis.z
@@ -85,7 +85,8 @@ func _physics_process(delta: float) -> void:
 	if is_moving:
 		var target_speed: float
 		if is_running:
-			target_speed = run_speed
+			var diag_t: float = clampf(absf(input_dir.x) / 0.707, 0.0, 1.0)
+			target_speed = run_speed * lerpf(1.0, diagonal_run_speed_scale, diag_t)
 		else:
 			var y_scale: float = 1.0 if input_dir.y >= 0.0 else backward_speed_scale
 			var dir_norm: Vector2 = input_dir.normalized()
@@ -102,9 +103,10 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 5. Drive AnimationTree StateMachine (Idle / Walk BlendSpace2D / Run)
+	# 5. Drive AnimationTree StateMachine (Idle / Walk BlendSpace2D / Run BlendSpace1D)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
 	if _playback:
 		if not is_moving:
 			_playback.travel(&"Idle")
