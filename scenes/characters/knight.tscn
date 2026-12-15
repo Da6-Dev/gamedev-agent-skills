@@ -7,3 +7,6 @@
 
 [node name="SM_Knight" parent="ARM_Knight/Skeleton3D" index="0"]
 surface_material_override/0 = ExtResource("2_knight_mat")
+
+[node name="AnimationPlayer" parent="." index="1"]
+autoplay = &"Idle"
