@@ -4,9 +4,9 @@ extends CharacterBody3D
 ## The character always faces the third-person camera yaw and strafes/walks
 ## in all directions using a 2D AnimationTree BlendSpace2D.
 
-@export var walk_speed: float = 2.65
-@export var backward_speed_scale: float = 0.85
-@export var strafe_speed_scale: float = 0.92
+@export var walk_speed: float = 2.15
+@export var backward_speed_scale: float = 0.80
+@export var strafe_speed_scale: float = 0.68
 @export var ground_acceleration: float = 14.0
 @export var ground_deceleration: float = 16.0
 @export var camera_turn_speed: float = 12.0
@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		var dir_norm: Vector2 = input_dir.normalized()
 		var speed_factor: float = absf(dir_norm.y) * y_scale + absf(dir_norm.x) * strafe_speed_scale
 		# Normalize blend factor back for unit circle
-		speed_factor = clampf(speed_factor / maxf(1.0, absf(dir_norm.y) + absf(dir_norm.x)), 0.75, 1.0)
+		speed_factor = clampf(speed_factor / maxf(1.0, absf(dir_norm.y) + absf(dir_norm.x)), 0.50, 1.0)
 		target_speed = walk_speed * speed_factor * input_dir.length()
 
 		var desired_vel: Vector3 = move_vec.normalized() * target_speed
