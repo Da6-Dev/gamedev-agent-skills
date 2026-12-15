@@ -1,0 +1,36 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/knight_player.gd" id="1_player_gd"]
+[ext_resource type="PackedScene" path="res://scenes/characters/knight.tscn" id="2_knight_tscn"]
+[ext_resource type="AnimationNodeStateMachine" path="res://assets/characters/knight/knight_anim_tree.tres" id="3_anim_sm"]
+[ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="4_cam_gd"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight"]
+radius = 0.34
+height = 1.84
+
+[node name="KnightPlayer" type="CharacterBody3D"]
+script = ExtResource("1_player_gd")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+shape = SubResource("CapsuleShape3D_knight")
+
+[node name="Knight" parent="." instance=ExtResource("2_knight_tscn")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0, 0)
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+tree_root = ExtResource("3_anim_sm")
+anim_player = NodePath("../Knight/AnimationPlayer")
+active = true
+
+[node name="CameraPivot" type="SpringArm3D" parent="." node_paths=PackedStringArray("target")]
+transform = Transform3D(1, 0, 0, 0, 0.961262, 0.275637, 0, -0.275637, 0.961262, 0, 1.48, 0)
+spring_length = 3.35
+margin = 0.25
+script = ExtResource("4_cam_gd")
+target = NodePath("..")
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot"]
+current = true
+fov = 56.0
