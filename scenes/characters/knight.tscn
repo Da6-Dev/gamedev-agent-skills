@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/characters/knight/knight.glb" id="1_knight_glb"]
+[ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="2_knight_mat"]
+
+[node name="Knight" instance=ExtResource("1_knight_glb")]
+
+[node name="SM_Knight" parent="ARM_Knight/Skeleton3D" index="0"]
+surface_material_override/0 = ExtResource("2_knight_mat")
