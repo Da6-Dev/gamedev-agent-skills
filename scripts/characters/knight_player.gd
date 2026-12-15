@@ -2,6 +2,7 @@ class_name KnightPlayer
 extends CharacterBody3D
 ## Dark Souls-style directional locomotion controller for the Knight.
 ## - Character always faces the third-person camera yaw.
+## - Standing still while rotating the camera plays Turn_Left / Turn_Right steps.
 ## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
 ## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
 ##   pure lateral strafe (A/D) or backward (S) always slows down to walk/strafe speed.
@@ -15,6 +16,9 @@ extends CharacterBody3D
 @export var ground_deceleration: float = 16.0
 @export var camera_turn_speed: float = 12.0
 @export var anim_blend_speed: float = 10.0
+@export var turn_threshold_deg: float = 3.5
+@export var turn_rate_threshold: float = 0.35
+@export var turn_hold_duration: float = 0.14
 
 @onready var anim_tree: AnimationTree = $AnimationTree
 @onready var camera_pivot: ThirdPersonCamera = $CameraPivot
@@ -22,6 +26,10 @@ extends CharacterBody3D
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _playback: AnimationNodeStateMachinePlayback
 var _anim_blend: Vector2 = Vector2.ZERO
+var _turn_blend: float = 0.0
+var _turn_target: float = 0.0
+var _turn_hold_timer: float = 0.0
+var _prev_cam_yaw: float = 0.0
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -32,6 +40,8 @@ func _ready() -> void:
 	_playback = anim_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	if _playback:
 		_playback.start(&"Idle")
+	if camera_pivot:
+		_prev_cam_yaw = camera_pivot.yaw
 
 
 func set_simulated_input(dir: Vector2, sprint: bool = false) -> void:
@@ -62,8 +72,13 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
-	# 2. Face only toward the camera horizontal yaw (never toward WASD move dir)
+	# 2. Track camera yaw & smoothly rotate body to face the camera
+	var yaw_diff: float = 0.0
+	var cam_yaw_rate: float = 0.0
 	if camera_pivot:
+		yaw_diff = wrapf(camera_pivot.yaw - rotation.y, -PI, PI)
+		cam_yaw_rate = wrapf(camera_pivot.yaw - _prev_cam_yaw, -PI, PI) / maxf(delta, 0.0001)
+		_prev_cam_yaw = camera_pivot.yaw
 		rotation.y = lerp_angle(rotation.y, camera_pivot.yaw, minf(1.0, camera_turn_speed * delta))
 
 	# 3. Read 2D strafe input & sprint button
@@ -73,9 +88,21 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
 	var is_moving: bool = input_dir.length() > 0.05
-	# Forward-only sprint (allows Forward + Forward-Left + Forward-Right);
-	# pure sideways (A/D) or backward (S) always stays in slow Walk/Strafe!
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
+
+	# Detect turn-in-place when standing still and rotating the camera left/right
+	var is_turning: bool = false
+	if not is_moving and camera_pivot:
+		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
+		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
+			_turn_hold_timer = turn_hold_duration
+			# Godot +yaw = Left (-1.0 in BlendSpace1D), -yaw = Right (+1.0 in BlendSpace1D)
+			_turn_target = -1.0 if active_turn > 0.0 else 1.0
+		else:
+			_turn_hold_timer = maxf(0.0, _turn_hold_timer - delta)
+		is_turning = _turn_hold_timer > 0.0
+	else:
+		_turn_hold_timer = 0.0
 
 	# 4. Compute movement vector relative to Knight's facing direction (-Z forward, +X right)
 	var forward_dir: Vector3 = -transform.basis.z
@@ -103,14 +130,19 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 5. Drive AnimationTree StateMachine (Idle / Walk BlendSpace2D / Run BlendSpace1D)
+	# 5. Drive AnimationTree StateMachine (Idle / Turn / Walk / Run)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
+	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
+	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
+
 	if _playback:
-		if not is_moving:
-			_playback.travel(&"Idle")
-		elif is_running:
+		if is_running:
 			_playback.travel(&"Run")
-		else:
+		elif is_moving:
 			_playback.travel(&"Walk")
+		elif is_turning:
+			_playback.travel(&"Turn")
+		else:
+			_playback.travel(&"Idle")
