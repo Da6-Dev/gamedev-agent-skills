@@ -34,16 +34,16 @@ extends CharacterBody3D
 @export var turn_threshold_deg: float = 3.5
 @export var turn_rate_threshold: float = 0.35
 @export var turn_hold_duration: float = 0.14
-@export var jump_velocity: float = 6.40
-@export var jump_gravity_scale: float = 1.00
-@export var fall_gravity_scale: float = 1.45
+@export var jump_velocity: float = 6.60
+@export var jump_gravity_scale: float = 1.45
+@export var fall_gravity_scale: float = 1.90
 @export var max_fall_speed: float = 24.0
 @export var coyote_time: float = 0.13
 @export var jump_buffer_time: float = 0.14
-@export var air_acceleration: float = 8.5
+@export var air_acceleration: float = 6.0
 @export var air_speed_factor: float = 0.90
-@export var heavy_land_speed: float = 7.60
-@export var jump_start_duration: float = 0.34
+@export var heavy_land_speed: float = 7.75
+@export var jump_start_duration: float = 0.42
 @export var land_light_duration: float = 0.42
 @export var land_heavy_duration: float = 0.72
 
@@ -181,9 +181,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("jump"):
 		trigger_jump()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_released("jump"):
-		release_jump()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("dodge") and is_on_floor() and _land_move_lock_timer <= 0.0 and _can_dodge_during_attack():
 		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
@@ -329,15 +326,9 @@ func is_hit_reacting() -> bool:
 
 
 func trigger_jump() -> void:
-	## Dark Souls jump: only triggers while sprinting forward (or within brief run coyote window).
+	## Dark Souls jump: fixed-height running leap while sprinting forward (or within brief run coyote window).
 	if _is_running_now or _coyote_run_timer > 0.0:
 		_jump_buffer_timer = jump_buffer_time
-
-
-func release_jump() -> void:
-	## Variable jump height: releasing Jump early cuts remaining upward lift.
-	if velocity.y > 0.0:
-		velocity.y *= 0.52
 
 
 func is_airborne() -> bool:
@@ -570,6 +561,11 @@ func _physics_process(delta: float) -> void:
 		_land_heavy = false
 		floor_snap_length = 0.0
 		velocity.y = jump_velocity
+		var jump_fwd: Vector3 = -transform.basis.z
+		var cur_horiz: float = Vector2(velocity.x, velocity.z).length()
+		var leap_speed: float = maxf(cur_horiz, run_speed * 1.05)
+		velocity.x = jump_fwd.x * leap_speed
+		velocity.z = jump_fwd.z * leap_speed
 		_jump_start_timer = jump_start_duration
 		_was_on_floor = false
 		_air_time = 0.001
