@@ -261,75 +261,75 @@ xfade_time = 0.14
 priority = 5
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_ikpt1"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_tprv1"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_ycvf6"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_s5wl0"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_xhw4f"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_hep7x"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_hdfe5"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_3arye"]
-xfade_time = 0.05
+xfade_time = 0.13
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_c8rah"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_omg33"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_wm8p1"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_w4cwo"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_7ykne"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_o8lyy"]
-xfade_time = 0.06
+xfade_time = 0.14
 priority = 0
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_n0nqd"]
-xfade_time = 0.1
+xfade_time = 0.18
 priority = 5
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_wa7q0"]
-xfade_time = 0.1
+xfade_time = 0.18
 priority = 5
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_tqsre"]
-xfade_time = 0.1
+xfade_time = 0.18
 priority = 5
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_52d2v"]
-xfade_time = 0.1
+xfade_time = 0.18
 priority = 5
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_oqqrv"]
@@ -387,12 +387,12 @@ switch_mode = 2
 advance_mode = 2
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_1eblf"]
-xfade_time = 0.1
+xfade_time = 0.18
 switch_mode = 2
 advance_mode = 2
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_npoy8"]
-xfade_time = 0.1
+xfade_time = 0.18
 switch_mode = 2
 advance_mode = 2
 

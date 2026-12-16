@@ -174,13 +174,9 @@ func _physics_process(delta: float) -> void:
 
 	if dodging:
 		var dodge_u: float = 1.0 - (_dodge_timer / maxf(dodge_duration, 0.001))
-		var dodge_mult: float
-		if dodge_u < 0.14:
-			dodge_mult = 0.35
-		elif dodge_u <= 0.80:
-			dodge_mult = 1.0
-		else:
-			dodge_mult = lerpf(0.65, 0.0, (dodge_u - 0.80) / 0.20)
+		var accel_in: float = smoothstep(0.0, 0.20, dodge_u)
+		var brake_out: float = 1.0 - smoothstep(0.66, 1.0, dodge_u)
+		var dodge_mult: float = 0.20 + 0.80 * accel_in * brake_out
 		var dodge_vel: Vector3 = right_dir * (_dodge_side * dodge_speed * dodge_mult)
 		velocity.x = dodge_vel.x
 		velocity.z = dodge_vel.z
