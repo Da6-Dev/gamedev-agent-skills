@@ -7,7 +7,7 @@ description: Use when implementing particle effects — GPUParticles2D/3D, Parti
 
 All examples target Godot 4.3+ with no deprecated APIs. GDScript is shown first, then C#.
 
-> **Related skills:** **shader-basics** for custom particle shaders, **3d-essentials** for lighting and environment that affect particles, **2d-essentials** for 2D rendering context, **tween-animation** for code-driven VFX timing, **godot-optimization** for particle performance tuning.
+> **Related skills:** **shader-basics** for custom particle shaders, **3d-essentials** for lighting and environment that affect particles, **tween-animation** for code-driven VFX timing, **godot-optimization** for particle performance tuning.
 
 ---
 

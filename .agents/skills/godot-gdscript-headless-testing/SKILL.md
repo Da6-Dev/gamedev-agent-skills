@@ -4,7 +4,7 @@ description: >
   Runs Godot 4 GDScript tests with godot --headless and a SceneTree runner that exits non-zero
   on failure, so CI can gate merges. Owns Godot tests in CI. Use for GitHub Actions jobs or a
   headless run that hangs or exits 0 despite SCRIPT ERROR lines. Not for export in CI
-  (`godot-export`), GDScript language (`godot-gdscript`) or Unity tests
+  (`godot-export`), GDScript language (`gdscript-patterns`) or Unity tests
   (`unity-csharp-scripting`).
 ---
 
@@ -148,7 +148,7 @@ keeps a stalled `await` from blocking the job.
   exit code. Scan logs of smoke runs with `grep`, as in the workflow.
 - **`--check-only` fails with `Identifier not found: SomeAutoload`** → `--check-only` parses a
   single script without registering autoloads. Load scripts from a runner instead
-  (`godot-gdscript` ships a compile check that does).
+  (`gdscript-patterns` ships a compile check that does).
 - **The log grep flags `ERROR: N resources still in use at exit`** → a resource the test
   created or loaded is still referenced at shutdown. Free what the test created (or
   `queue_free()` and wait a frame before `quit()`). Unfreed plain objects print
@@ -166,8 +166,8 @@ keeps a stalled `await` from blocking the job.
 
 ## Related skills
 
-- `godot-gdscript`: language rules, plus a compile check for every script in the project.
-- `godot-2d-movement`, `godot-animation`: ready-made headless tests for controllers and
+- `gdscript-patterns`: language rules, plus a compile check for every script in the project.
+- `animation-system`: ready-made headless tests for controllers and
   animation states that plug into this runner.
 - `godot-export`: exporting builds in CI, a different `--headless` use.
 

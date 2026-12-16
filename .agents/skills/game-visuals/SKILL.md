@@ -5,8 +5,8 @@ description: >
   and rendering choices. Use for "make it feel rainy", "sparkles in the air",
   "wet streets that reflect the signs", light bouncing off walls, cinematic
   atmosphere, global illumination or ray-traced reflections on a target device.
-  Not for drawing new assets (create-game-assets), shader math (shader-programming),
-  or a known engine API fix such as a broken Niagara emitter (unreal-niagara).
+  Not for drawing new assets (create-game-assets), shader math (shader-basics),
+ .
 ---
 
 # Game Visuals
@@ -57,8 +57,8 @@ a very different cost from a painted reflection.
 Compare the same route with and without the change. Keep camera, exposure, time of day
 and seed comparable. Inspect a still, slow pan and busy moment at play size. Try another
 angle and the least capable available target. Check frame time, visual clarity and any
-new errors. Use the project's capture tools, an editor connection or `web-game-playtest`.
-If the brief includes a slowdown, use `performance-optimization` to isolate its cause.
+new errors. Use the project's capture tools, an editor connection.
+If the brief includes a slowdown, use `godot-optimization` to isolate its cause.
 Report what was seen, the target tested and any missing device or renderer check.
 
 ## Gotchas

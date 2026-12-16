@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: lowpoly, low poly, PS1, PS2, retro, Lethal Company, Mouthwashing, minimal polygon, flat shading
-  related-skills: environment-artist, materials, export-pipeline, horror-style
+  related-skills: environment-artist, materials, export-pipeline
 ---
 
 # Low Poly Style Specialist

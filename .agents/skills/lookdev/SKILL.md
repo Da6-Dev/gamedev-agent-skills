@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: lookdev, look development, shading review, material lighting loop, turntable, asset presentation
-  related-skills: materials, lighting, rendering, camera-cinematography, compositing, qa-review
+  related-skills: materials, lighting, rendering, qa-review
 ---
 
 # Lookdev

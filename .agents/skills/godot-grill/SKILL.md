@@ -8,7 +8,7 @@ description: Use when a new Godot system or feature has open design decisions â€
 Settle the decisions only the developer can make, before anyone designs a scene tree or writes
 code. The output is a **decision record**, not a design.
 
-> **Related skills:** **godot-brainstorming** for the scene tree, signal map, and plan once decisions are settled, **scene-organization** for composition vs. inheritance trade-offs, **godot-mentor** for teaching-mode delivery of what follows.
+> **Related skills:** **godot-brainstorming** for the scene tree, signal map, and plan once decisions are settled, **scene-organization** for composition vs. inheritance trade-offs
 
 ## 1. Decisions, not facts
 

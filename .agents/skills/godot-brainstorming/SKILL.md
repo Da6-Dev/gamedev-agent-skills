@@ -203,4 +203,3 @@ Write it to the file the project already maintains, not to a second one:
 >
 > Key skills when building a new system: `player-controller`, `state-machine`, `event-bus`, `scene-organization`, `component-system`, `resource-pattern`, `godot-ui`, `hud-system`, `ai-navigation`, `camera-system`, `audio-system`, `save-load`, `inventory-system`, `godot-testing`.
 >
-> For the full skill list, invoke `godot-prompter:using-godot-prompter`.

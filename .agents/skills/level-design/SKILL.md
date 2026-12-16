@@ -4,7 +4,7 @@ description: >
   Engine-neutral level design with Godot checks: player metrics from the real controller, key and
   ability gating with a soft-lock check, and pacing. Use when laying out a level or metroidvania
   gates, or players get lost or a key sits behind its own door. Not for generation
-  (`procedural-gen`), painting tiles (`godot-tilemap`, `unity-tilemap-2d`) or jump tuning
+  (`procedural-generation`), painting tiles (`godot-tilemap`) or jump tuning
   (`platformer`).
 ---
 
@@ -13,7 +13,7 @@ description: >
 A level is a sequence of intended experiences delivered through space. The order that works:
 measure the character, block out with primitives, check reachability and pacing, get playtest
 reports, then dress. This skill is engine-neutral with Godot 4.7 checks. Painting the grid is
-`godot-tilemap` or `unity-tilemap-2d`; generating layouts is `procedural-gen`.
+`godot-tilemap` or `unity-tilemap-2d`; generating layouts is `procedural-generation`.
 
 ## When to use
 
@@ -22,9 +22,9 @@ reports, then dress. This skill is engine-neutral with Godot 4.7 checks. Paintin
 - Building a blockout and checking that every required jump and gate is possible.
 - Reviewing a level that confuses, bores or soft-locks players.
 
-**Not this skill:** layout generators and dungeon algorithms (`procedural-gen`), jump and
+**Not this skill:** layout generators and dungeon algorithms (`procedural-generation`), jump and
 movement tuning (`platformer`, the engine movement skill), enemy behaviour in the space
-(`game-ai`), camera framing (`camera-systems`).
+(`ai-navigation`), camera framing (`camera-system`).
 
 ## Core workflow
 
@@ -214,7 +214,7 @@ the level must never trap them; a one-way drop into a dead end fails that call.
 - **Guidance by wall.** Lost players usually need a sightline, light or landmark, not a barrier.
 - **One-way drops with no signposting** strand or surprise players. Telegraph irreversible moves.
 - **Authored pacing expected from a generator.** Generation gives variety, not intent; use
-  `procedural-gen` for variety and author the beats that need intent.
+  `procedural-generation` for variety and author the beats that need intent.
 
 ## References
 
@@ -225,9 +225,9 @@ the level must never trap them; a one-way drop into a dead end fails that call.
 ## Related skills
 
 - `platformer`: jump tuning that produces the metrics; re-measure after it changes.
-- `procedural-gen`: generated layouts that complement authored structure.
-- `godot-tilemap`, `unity-tilemap-2d`: painting the 2D grid.
-- `game-ai`: enemies that navigate the space; `camera-systems`: what the player can see.
+- `procedural-generation`: generated layouts that complement authored structure.
+- `godot-tilemap`: painting the 2D grid.
+- `ai-navigation`: enemies that navigate the space; `camera-system`: what the player can see.
 
 ## Version notes
 

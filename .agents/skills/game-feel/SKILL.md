@@ -4,7 +4,7 @@ description: >
   Adds engine-neutral juice to a working mechanic: trauma-based screen shake, hit-stop, eased
   tweens, squash and stretch, and knockback. Use when the game feels flat, weightless or not
   punchy, or hits and jumps should feel satisfying. Not for coyote time (`platformer`), input
-  buffering (`input-systems`), camera follow (`camera-systems`) or HUD layout (`game-ui-ux`).
+  buffering (`input-handling`), camera follow (`camera-system`) or HUD layout (`hud-system`).
 ---
 
 # Game feel (juice)
@@ -20,9 +20,9 @@ off collision bodies. Hit-stop changes simulation time, so test input and timers
 - Deciding how much juice is enough, and adding reduce-shake and reduce-flash options.
 
 **Not this skill:** jump controller math (`platformer`), generic input buffering and rebinding
-(`input-systems`), camera follow, deadzones and look-ahead (`camera-systems`, which exposes the
-offset this skill writes), mixing and ducking (`audio-design`), shader dissolves
-(`shader-programming`), tween and particle node APIs (`godot-animation`, `unity-animation`).
+(`input-handling`), camera follow, deadzones and look-ahead (`camera-system`, which exposes the
+offset this skill writes), mixing and ducking (`audio-system`), shader dissolves
+(`shader-basics`), tween and particle node APIs (`animation-system`).
 
 ## Workflow
 
@@ -220,9 +220,9 @@ func _exit_tree() -> void:
 - `game-visuals` can help choose between an event burst and an ambient glint, keeping pickups distinct.
 - In Phaser, use `phaser-core` for scene restarts. Cancel pending pickup tweens and reset
   the sound streak so a previous run cannot play a chime over the next one.
-- `camera-systems`: owns follow and framing; this skill only writes the shake offset.
-- `godot-animation`, `unity-animation`: the tween, AnimationPlayer and particle APIs.
-- `audio-design`: the sound layer of each feedback bundle.
+- `camera-system`: owns follow and framing; this skill only writes the shake offset.
+- `animation-system`: the tween, AnimationPlayer and particle APIs.
+- `audio-system`: the sound layer of each feedback bundle.
 - `physics-tuning`: knockback forces and a stable timestep.
 - `platformer`: jump feel controls that juice sits on top of.
 

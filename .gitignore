@@ -16,8 +16,13 @@ mono_crash.*.json
 export/
 builds/
 
-# OS / Editor junk
+# OS / Editor / Blender / Python junk
 .DS_Store
 Thumbs.db
 *.tmp
 *.bak
+*.blend1
+*.blend2
+*.blend@
+__pycache__/
+*.pyc

@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: VFX, FX, smoke, fire, explosion, particles, sparks, trails, muzzle flash, magic effect, geometry nodes FX
-  related-skills: geometry-nodes, physics-sim, materials, lighting, rendering, compositing
+  related-skills: geometry-nodes, physics-sim, materials, lighting, rendering
 ---
 
 # VFX / FX
