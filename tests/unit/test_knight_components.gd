@@ -1,0 +1,188 @@
+class_name TestKnightComponents
+extends HeadlessTestSuite
+## Unit tests for KnightStatsConfig and isolated Knight Node components.
+
+
+func run_all() -> void:
+	var tests: Array[String] = [
+		"test_stats_config_defaults",
+		"test_dodge_8_directions_armed_and_unarmed",
+		"test_dodge_buffer_and_cooldown",
+		"test_combat_combo_heavy_and_roll_attack",
+		"test_weapon_draw_sheathe_and_interrupts",
+	]
+	for t: String in tests:
+		if call(t) != true:
+			record_error(t)
+
+
+func test_stats_config_defaults() -> bool:
+	var cfg: KnightStatsConfig = load("res://resources/characters/knight_default_stats.tres") as KnightStatsConfig
+	assert_not_null(cfg, "knight_default_stats.tres loads")
+	assert_eq(cfg.attacks.size(), 6, "config has 6 attack steps")
+	assert_approx(cfg.walk_speed, 2.15, 0.001, "walk_speed default")
+	assert_approx(cfg.run_speed, 4.65, 0.001, "run_speed default")
+
+	var step1: KnightAttackStepData = cfg.get_attack_step(1)
+	var step4: KnightAttackStepData = cfg.get_attack_step(4)
+	var step6: KnightAttackStepData = cfg.get_attack_step(6)
+	assert_not_null(step1, "attack step 1 exists")
+	assert_eq(step1.anim_state, &"Mace_Attack_1", "step 1 anim_state")
+	assert_eq(step4.anim_state, &"Mace_Heavy_Attack", "step 4 anim_state")
+	assert_eq(step6.anim_state, &"Mace_Roll_Attack", "step 6 anim_state")
+	assert_true(step1.is_lunge_active(0.25), "step 1 lunge active mid-swing")
+	assert_false(step1.is_lunge_active(0.05), "step 1 lunge inactive at start")
+	assert_true(step1.can_dodge_cancel(0.50), "step 1 dodge-cancelable past 0.54u")
+	assert_eq(cfg.get_attack_step(99), null, "unknown attack step returns null")
+	return true
+
+
+func test_dodge_8_directions_armed_and_unarmed() -> bool:
+	var cfg := KnightStatsConfig.create_default()
+	var dodge := KnightDodgeComponent.new()
+	dodge.setup(cfg)
+
+	var cases: Array[Array] = [
+		[Vector2(0, 1), &"Dodge_Forward", &"Mace_Dodge_Forward"],
+		[Vector2(1, 1), &"Dodge_ForwardRight", &"Mace_Dodge_ForwardRight"],
+		[Vector2(1, 0), &"Dodge_Right", &"Mace_Dodge_Right"],
+		[Vector2(1, -1), &"Dodge_BackwardRight", &"Mace_Dodge_BackwardRight"],
+		[Vector2(0, -1), &"Dodge_Backward", &"Mace_Dodge_Backward"],
+		[Vector2(-1, -1), &"Dodge_BackwardLeft", &"Mace_Dodge_BackwardLeft"],
+		[Vector2(-1, 0), &"Dodge_Left", &"Mace_Dodge_Left"],
+		[Vector2(-1, 1), &"Dodge_ForwardLeft", &"Mace_Dodge_ForwardLeft"],
+	]
+	for entry: Array in cases:
+		var d: Vector2 = entry[0]
+		assert_eq(KnightDodgeComponent.state_for_dir(d, false), entry[1], "unarmed dir " + str(d))
+		assert_eq(KnightDodgeComponent.state_for_dir(d, true), entry[2], "armed dir " + str(d))
+
+	# Zero input alternates Right -> Left -> Right
+	dodge.execute_now(Vector2.ZERO, false)
+	assert_eq(dodge.get_dodge_state(), &"Dodge_Right", "first zero dodge goes Right")
+	dodge.execute_now(Vector2.ZERO, false)
+	assert_eq(dodge.get_dodge_state(), &"Dodge_Left", "second zero dodge alternates Left")
+	dodge.free()
+	return true
+
+
+func test_dodge_buffer_and_cooldown() -> bool:
+	var cfg := KnightStatsConfig.create_default()
+	var dodge := KnightDodgeComponent.new()
+	dodge.setup(cfg)
+
+	# Request while blocked -> buffered, not dodging
+	var started_now: bool = dodge.request_dodge(Vector2(-1, 0), false, true)
+	assert_false(started_now, "blocked dodge does not start immediately")
+	assert_false(dodge.is_dodging(), "not dodging while buffered")
+	assert_true(dodge.has_buffered_dodge(), "dodge is buffered")
+
+	# Consume buffer once unblocked
+	var consumed: bool = dodge.try_consume_buffer(true, Vector2.ZERO, true)
+	assert_true(consumed, "buffered dodge consumes when unblocked")
+	assert_true(dodge.is_dodging(), "now dodging")
+	assert_eq(dodge.get_dodge_state(), &"Mace_Dodge_Left", "buffered direction preserved")
+
+	# Tick until dodge finishes -> enters cooldown
+	var finished_signal_count: Array[int] = [0]
+	dodge.dodge_ended.connect(func() -> void: finished_signal_count[0] += 1)
+	var step_dt: float = 0.05
+	var finished_frame: bool = false
+	for _i: int in 20:
+		if dodge.tick(step_dt):
+			finished_frame = true
+			break
+	assert_true(finished_frame, "dodge ticks to completion")
+	assert_eq(finished_signal_count[0], 1, "dodge_ended emitted once")
+	assert_false(dodge.is_dodging(), "dodge no longer active")
+	assert_true(dodge.is_on_cooldown(), "cooldown active immediately after dodge")
+
+	# Tick past cooldown
+	for _i: int in 5:
+		dodge.tick(0.05)
+	assert_false(dodge.is_on_cooldown(), "cooldown expires")
+	dodge.free()
+	return true
+
+
+func test_combat_combo_heavy_and_roll_attack() -> bool:
+	var cfg := KnightStatsConfig.create_default()
+	var combat := KnightCombatComponent.new()
+	combat.setup(cfg)
+
+	# Unarmed cannot attack
+	assert_false(combat.trigger_light_attack(false, false, false), "cannot attack without mace")
+	assert_false(combat.trigger_heavy_attack(false, false), "cannot heavy attack without mace")
+
+	# Light attack combo 1 -> 2 -> 3
+	assert_true(combat.trigger_light_attack(false, false, true), "step 1 starts")
+	assert_eq(combat.get_attack_step(), 1, "at step 1")
+	combat.tick_attack(0.20, Vector2.ZERO, &"Mace_Attack_1")
+	combat.trigger_light_attack(false, false, true) # queues step 2 (u = 0.25 >= 0.10)
+	combat.tick_attack(0.30, Vector2.ZERO, &"Mace_Attack_1") # elapsed 0.50 -> u=0.625 >= combo_at(0.56)
+	assert_eq(combat.get_attack_step(), 2, "combo chained to step 2")
+
+	combat.tick_attack(0.20, Vector2.ZERO, &"Mace_Attack_2")
+	combat.trigger_light_attack(false, false, true) # queues step 3
+	combat.tick_attack(0.35, Vector2.ZERO, &"Mace_Attack_2") # elapsed 0.55 -> u=0.634 >= combo_at(0.58)
+	assert_eq(combat.get_attack_step(), 3, "combo chained to step 3")
+	combat.clear_attack()
+
+	# Heavy attack
+	assert_true(combat.trigger_heavy_attack(false, true), "heavy attack starts")
+	assert_eq(combat.get_attack_step(), 4, "step 4 is heavy attack")
+	combat.clear_attack()
+
+	# Run attack
+	assert_true(combat.trigger_light_attack(true, false, true), "run attack starts")
+	assert_eq(combat.get_attack_step(), 5, "step 5 is run attack")
+	combat.clear_attack()
+
+	# Roll attack queued mid-dodge
+	assert_false(combat.trigger_light_attack(false, true, true), "attack mid-dodge queues roll attack")
+	assert_true(combat.on_dodge_finished(true), "roll attack executes on dodge finish")
+	assert_eq(combat.get_attack_step(), 6, "step 6 is roll attack")
+	combat.free()
+	return true
+
+
+func test_weapon_draw_sheathe_and_interrupts() -> bool:
+	var cfg := KnightStatsConfig.create_default()
+	var weapon := WeaponEquipmentComponent.new()
+	var belt := Node3D.new()
+	var hand := Node3D.new()
+	weapon.belt_mesh = belt
+	weapon.hand_weapon = hand
+	weapon.setup(cfg)
+
+	var eq_events: Array[bool] = []
+	weapon.equipped_changed.connect(func(v: bool) -> void: eq_events.append(v))
+
+	assert_false(weapon.is_equipped(), "starts unarmed")
+	assert_true(belt.visible, "belt mace initially visible")
+	assert_false(hand.visible, "held mace initially hidden")
+
+	# Draw mace and advance past draw_grab_time (0.30s)
+	assert_true(weapon.trigger_draw(true), "trigger_draw succeeds")
+	assert_true(weapon.is_drawing(), "is_drawing true")
+	weapon.tick(0.35)
+	assert_true(weapon.is_equipped(), "equipped after draw_grab_time")
+	assert_false(belt.visible, "belt mace hidden when equipped")
+	assert_true(hand.visible, "held mace visible when equipped")
+	assert_eq(eq_events, [true], "equipped_changed emitted true")
+
+	# Complete draw, then start sheathe and interrupt with dodge -> unequips immediately
+	weapon.tick(0.60)
+	assert_false(weapon.is_drawing(), "draw finished")
+	assert_true(weapon.sheathe(true), "sheathe starts")
+	assert_true(weapon.is_sheathing(), "is_sheathing true")
+	weapon.interrupt_for_dodge()
+	assert_false(weapon.is_sheathing(), "sheathe cleared on dodge")
+	assert_false(weapon.is_equipped(), "interrupted sheathe finishes unequip")
+	assert_true(belt.visible, "belt mace visible again")
+	assert_false(hand.visible, "held mace hidden again")
+
+	weapon.free()
+	belt.free()
+	hand.free()
+	return true

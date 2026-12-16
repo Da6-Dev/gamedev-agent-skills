@@ -1,19 +1,36 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/knight_player.gd" id="1_player_gd"]
 [ext_resource type="PackedScene" path="res://scenes/characters/knight.tscn" id="2_knight_tscn"]
 [ext_resource type="AnimationNodeBlendTree" path="res://assets/characters/knight/knight_anim_tree.tres" id="3_anim_sm"]
 [ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="4_cam_gd"]
+[ext_resource type="Resource" path="res://resources/characters/knight_default_stats.tres" id="5_stats_cfg"]
+[ext_resource type="Script" path="res://scripts/components/knight_locomotion_component.gd" id="6_loco_gd"]
+[ext_resource type="Script" path="res://scripts/components/knight_dodge_component.gd" id="7_dodge_gd"]
+[ext_resource type="Script" path="res://scripts/components/knight_combat_component.gd" id="8_combat_gd"]
+[ext_resource type="Script" path="res://scripts/components/weapon_equipment_component.gd" id="9_weapon_gd"]
+[ext_resource type="Script" path="res://scripts/components/knight_animation_controller.gd" id="10_anim_gd"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight"]
 radius = 0.34
 height = 1.84
 
-[node name="KnightPlayer" type="CharacterBody3D"]
+[node name="KnightPlayer" type="CharacterBody3D" node_paths=PackedStringArray("anim_tree", "camera_pivot", "collision_shape", "belt_mace", "held_mace", "locomotion", "dodge_comp", "combat", "weapon", "anim_controller")]
 floor_stop_on_slope = true
 floor_max_angle = 0.785398
 floor_snap_length = 0.25
 script = ExtResource("1_player_gd")
+config = ExtResource("5_stats_cfg")
+anim_tree = NodePath("AnimationTree")
+camera_pivot = NodePath("CameraPivot")
+collision_shape = NodePath("CollisionShape3D")
+belt_mace = NodePath("Knight/ARM_Knight/Skeleton3D/SM_Mace")
+held_mace = NodePath("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace")
+locomotion = NodePath("Components/LocomotionComponent")
+dodge_comp = NodePath("Components/DodgeComponent")
+combat = NodePath("Components/CombatComponent")
+weapon = NodePath("Components/WeaponComponent")
+anim_controller = NodePath("Components/AnimationController")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
@@ -37,3 +54,24 @@ target = NodePath("..")
 [node name="Camera3D" type="Camera3D" parent="CameraPivot"]
 current = true
 fov = 56.0
+
+[node name="Components" type="Node" parent="."]
+
+[node name="LocomotionComponent" type="Node" parent="Components"]
+script = ExtResource("6_loco_gd")
+
+[node name="DodgeComponent" type="Node" parent="Components"]
+script = ExtResource("7_dodge_gd")
+
+[node name="CombatComponent" type="Node" parent="Components"]
+script = ExtResource("8_combat_gd")
+
+[node name="WeaponComponent" type="Node" parent="Components" node_paths=PackedStringArray("belt_mesh", "hand_weapon", "anim_tree")]
+script = ExtResource("9_weapon_gd")
+belt_mesh = NodePath("../../Knight/ARM_Knight/Skeleton3D/SM_Mace")
+hand_weapon = NodePath("../../Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace")
+anim_tree = NodePath("../../AnimationTree")
+
+[node name="AnimationController" type="Node" parent="Components" node_paths=PackedStringArray("anim_tree")]
+script = ExtResource("10_anim_gd")
+anim_tree = NodePath("../../AnimationTree")

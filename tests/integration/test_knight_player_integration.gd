@@ -1,0 +1,284 @@
+class_name TestKnightPlayerIntegration
+extends HeadlessTestSuite
+## Integration tests running KnightPlayer inside the real arena scene over physics frames.
+
+const TEST_SCENE_PATH: String = "res://scenes/test/knight_locomotion_test.tscn"
+const DT: float = 1.0 / 60.0
+
+var _tree: SceneTree
+
+
+func _init(p_tree: SceneTree) -> void:
+	_tree = p_tree
+
+
+func run_all() -> void:
+	var tests: Array[String] = [
+		"test_all_project_scenes_and_resources_load",
+		"test_idle_walk_run_and_directional_speeds",
+		"test_crouch_toggle_and_sprint_standup",
+		"test_sprint_only_jump_and_landing",
+		"test_draw_sheathe_armed_combat_and_combo",
+		"test_dodge_buffer_and_roll_attack",
+		"test_hit_react_interrupts_actions",
+	]
+	for t: String in tests:
+		if await call(t) != true:
+			record_error(t)
+
+
+func _spawn_arena() -> Dictionary:
+	var packed: PackedScene = load(TEST_SCENE_PATH) as PackedScene
+	var arena: Node3D = packed.instantiate() as Node3D
+	_tree.root.add_child(arena)
+	await _step_physics(6)
+	var player: KnightPlayer = arena.get_node("KnightPlayer") as KnightPlayer
+	return {"arena": arena, "player": player}
+
+
+func _cleanup_arena(arena: Node) -> void:
+	if is_instance_valid(arena):
+		arena.queue_free()
+	await _tree.process_frame
+	await _tree.process_frame
+
+
+func _step_physics(frames: int) -> void:
+	for _i: int in frames:
+		await _tree.physics_frame
+
+
+func _step_seconds(seconds: float) -> void:
+	var frames: int = maxi(1, int(ceilf(seconds / DT)))
+	await _step_physics(frames)
+
+
+func test_all_project_scenes_and_resources_load() -> bool:
+	var paths: Array[String] = [
+		"res://resources/characters/knight_default_stats.tres",
+		"res://assets/characters/knight/knight_anim_tree.tres",
+		"res://scenes/characters/knight.tscn",
+		"res://scenes/characters/knight_player.tscn",
+		"res://scenes/characters/knight_showcase.tscn",
+		"res://scenes/test/knight_locomotion_test.tscn",
+	]
+	for p: String in paths:
+		var res: Resource = load(p)
+		assert_not_null(res, "resource loads: " + p)
+	return true
+
+
+func test_idle_walk_run_and_directional_speeds() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	assert_not_null(player, "KnightPlayer instantiated")
+	assert_not_null(player.config, "KnightPlayer config wired")
+	assert_eq(player.get_locomotion_state(), &"Idle", "starts in Idle")
+
+	# Walk forward
+	player.set_simulated_input(Vector2(0.0, 1.0), false)
+	await _step_seconds(0.45)
+	var walk_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+	assert_approx(walk_spd, player.config.walk_speed, 0.25, "forward walk speed")
+	assert_eq(player.get_locomotion_state(), &"Walk", "anim state is Walk")
+
+	# Sprint forward
+	player.set_simulated_input(Vector2(0.0, 1.0), true)
+	await _step_seconds(0.50)
+	var run_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+	assert_approx(run_spd, player.config.run_speed, 0.25, "forward run speed")
+	assert_eq(player.get_locomotion_state(), &"Run", "anim state is Run")
+
+	# Backward movement while holding sprint must NOT sprint (Dark Souls rule)
+	player.set_simulated_input(Vector2(0.0, -1.0), true)
+	await _step_seconds(0.50)
+	var back_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+	assert_lt(back_spd, player.config.walk_speed, "backward slows below walk_speed")
+	assert_eq(player.get_locomotion_state(), &"Walk", "backward uses Walk blend")
+
+	player.clear_simulated_input()
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_crouch_toggle_and_sprint_standup() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	var crouch_events: Array[bool] = []
+	player.crouch_changed.connect(func(c: bool) -> void: crouch_events.append(c))
+
+	player.set_crouching(true)
+	await _step_seconds(0.45)
+	assert_true(player.is_crouching(), "crouch enabled")
+	assert_true(
+		player.get_locomotion_state() in [&"Crouch_Down", &"Crouch_Idle"],
+		"anim enters Crouch_Down/Crouch_Idle"
+	)
+
+	var capsule: CapsuleShape3D = player.collision_shape.shape as CapsuleShape3D
+	assert_lt(capsule.height, player.config.stand_capsule_height - 0.30, "capsule height shrunk for crouch")
+
+	# Crouch walk speed
+	player.set_simulated_input(Vector2(0.0, 1.0), false)
+	await _step_seconds(0.40)
+	var crouch_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+	assert_approx(crouch_spd, player.config.crouch_walk_speed, 0.25, "crouch walk speed")
+	assert_eq(player.get_locomotion_state(), &"Crouch_Walk", "anim state is Crouch_Walk")
+
+	# Sprinting stands up automatically
+	player.set_simulated_input(Vector2(0.0, 1.0), true)
+	await _step_seconds(0.30)
+	assert_false(player.is_crouching(), "sprint stands up from crouch")
+	assert_eq(crouch_events, [true, false], "crouch_changed emitted true then false")
+
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_sprint_only_jump_and_landing() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	# Standing still jump must be rejected
+	player.trigger_jump()
+	await _step_physics(5)
+	assert_false(player.is_airborne(), "standing jump rejected (sprint-only)")
+
+	# Sprinting jump launches airborne and lands cleanly
+	var jump_count: Array[int] = [0]
+	var land_count: Array[int] = [0]
+	player.jumped.connect(func() -> void: jump_count[0] += 1)
+	player.landed.connect(func(_heavy: bool) -> void: land_count[0] += 1)
+
+	player.set_simulated_input(Vector2(0.0, 1.0), true)
+	await _step_seconds(0.35)
+	player.trigger_jump()
+	await _step_physics(4)
+	assert_true(player.is_airborne(), "sprinting jump launches Knight airborne")
+	assert_eq(jump_count[0], 1, "jumped signal emitted")
+
+	# Wait for arc to land
+	await _step_seconds(1.10)
+	assert_false(player.is_airborne(), "Knight landed back on floor")
+	assert_eq(land_count[0], 1, "landed signal emitted")
+
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_draw_sheathe_armed_combat_and_combo() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	# Cannot attack while unarmed
+	player.trigger_attack()
+	assert_false(player.is_attacking(), "unarmed attack blocked")
+
+	# Draw mace
+	player.trigger_draw_mace()
+	assert_true(player.is_drawing_mace(), "drawing mace active")
+	assert_eq(player.get_current_anim_state(), &"Draw_Mace", "HUD state shows Draw_Mace")
+	await _step_seconds(0.40)
+	assert_true(player.is_mace_equipped(), "mace equipped past grab time")
+	assert_true(player.held_mace.visible, "held mace mesh visible")
+	assert_false(player.belt_mace.visible, "belt mace mesh hidden")
+
+	# Finish draw, then run combo 1 -> 2 -> 3
+	await _step_seconds(0.55)
+	assert_false(player.is_drawing_mace(), "draw finished")
+	assert_eq(player.get_locomotion_state(), &"Idle_Mace_Combat", "armed idle state")
+
+	player.trigger_attack()
+	assert_eq(player.get_attack_step(), 1, "combo step 1 started")
+	await _step_seconds(0.20)
+	player.trigger_attack() # queues step 2
+	await _step_seconds(0.35)
+	assert_eq(player.get_attack_step(), 2, "combo chained to step 2")
+	await _step_seconds(0.20)
+	player.trigger_attack() # queues step 3
+	await _step_seconds(0.40)
+	assert_eq(player.get_attack_step(), 3, "combo chained to step 3")
+
+	# Let step 3 finish, test heavy attack
+	await _step_seconds(1.10)
+	assert_false(player.is_attacking(), "combo ended cleanly")
+	player.trigger_heavy_attack()
+	assert_eq(player.get_attack_step(), 4, "heavy attack step 4 started")
+
+	# Finish heavy, test sheathe
+	await _step_seconds(1.50)
+	player.sheathe_mace()
+	assert_true(player.is_sheathing_mace(), "sheathing mace active")
+	await _step_seconds(0.90)
+	assert_false(player.is_mace_equipped(), "mace back on belt")
+	assert_true(player.belt_mace.visible, "belt mace visible after sheathe")
+	assert_false(player.held_mace.visible, "held mace hidden after sheathe")
+
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_dodge_buffer_and_roll_attack() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	# Equip mace first
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	assert_true(player.is_mace_equipped(), "mace equipped for dodge test")
+
+	# Dodge Right and buffer another Dodge Left near the end (0.05s left + 0.14s cooldown = 0.19s < 0.22s buffer)
+	player.trigger_dodge_dir(Vector2(1.0, 0.0))
+	assert_true(player.is_dodging(), "first dodge active")
+	await _step_seconds(0.73)
+	player.trigger_dodge_dir(Vector2(-1.0, 0.0))
+	await _step_seconds(0.25) # past remaining 0.05s + 0.14s cooldown -> buffered dodge fires
+	assert_true(player.is_dodging(), "buffered dodge fired after cooldown")
+	assert_eq(player.get_locomotion_state(), &"Mace_Dodge_Left", "buffered dodge plays Mace_Dodge_Left")
+
+	# Queue roll attack mid-dodge
+	player.trigger_attack()
+	await _step_seconds(0.85)
+	assert_false(player.is_dodging(), "second dodge ended")
+	assert_eq(player.get_attack_step(), 6, "queued roll attack (step 6) fired after dodge")
+
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_hit_react_interrupts_actions() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	player.set_crouching(true)
+	await _step_physics(3)
+	player.trigger_attack()
+	assert_true(player.is_attacking(), "attacking before hit")
+
+	var hit_armed: Array[bool] = []
+	player.hit_reacted.connect(func(armed: bool) -> void: hit_armed.append(armed))
+	player.trigger_hit_react(Vector3(0.0, 0.0, 1.0))
+
+	assert_true(player.is_hit_reacting(), "hit react active")
+	assert_false(player.is_attacking(), "attack cancelled by hit react")
+	assert_false(player.is_crouching(), "crouch cancelled by hit react")
+	assert_eq(hit_armed, [true], "hit_reacted emitted armed=true")
+
+	await _step_physics(4)
+	assert_gt(player.velocity.z, 0.5, "knockback pushes Knight along +Z")
+
+	await _step_seconds(0.75)
+	assert_false(player.is_hit_reacting(), "hit react finishes cleanly")
+
+	await _cleanup_arena(arena)
+	return true
