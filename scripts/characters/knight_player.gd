@@ -34,16 +34,17 @@ extends CharacterBody3D
 @export var turn_threshold_deg: float = 3.5
 @export var turn_rate_threshold: float = 0.35
 @export var turn_hold_duration: float = 0.14
-@export var jump_velocity: float = 6.60
+@export var jump_velocity: float = 5.65
 @export var jump_gravity_scale: float = 1.45
-@export var fall_gravity_scale: float = 1.90
+@export var fall_gravity_scale: float = 1.80
 @export var max_fall_speed: float = 24.0
 @export var coyote_time: float = 0.13
 @export var jump_buffer_time: float = 0.14
 @export var air_acceleration: float = 6.0
 @export var air_speed_factor: float = 0.90
-@export var heavy_land_speed: float = 7.75
-@export var jump_start_duration: float = 0.42
+@export var jump_forward_boost_scale: float = 1.32
+@export var heavy_land_speed: float = 7.20
+@export var jump_start_duration: float = 0.35
 @export var land_light_duration: float = 0.42
 @export var land_heavy_duration: float = 0.72
 
@@ -563,7 +564,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 		var jump_fwd: Vector3 = -transform.basis.z
 		var cur_horiz: float = Vector2(velocity.x, velocity.z).length()
-		var leap_speed: float = maxf(cur_horiz, run_speed * 1.05)
+		var leap_speed: float = maxf(cur_horiz, run_speed * jump_forward_boost_scale)
 		velocity.x = jump_fwd.x * leap_speed
 		velocity.z = jump_fwd.z * leap_speed
 		_jump_start_timer = jump_start_duration
@@ -640,13 +641,14 @@ func _physics_process(delta: float) -> void:
 		if input_dir.length() > 0.05:
 			var air_base_spd: float = (run_speed if (wants_sprint and input_dir.y > 0.35) else walk_speed) * air_speed_factor
 			var cur_horiz: float = Vector2(velocity.x, velocity.z).length()
-			var target_air_spd: float = maxf(air_base_spd, minf(run_speed, cur_horiz))
+			var max_air_spd: float = run_speed * jump_forward_boost_scale
+			var target_air_spd: float = maxf(air_base_spd, minf(max_air_spd, cur_horiz))
 			var desired_air_vel: Vector3 = move_vec.normalized() * target_air_spd
 			velocity.x = move_toward(velocity.x, desired_air_vel.x, air_acceleration * delta)
 			velocity.z = move_toward(velocity.z, desired_air_vel.z, air_acceleration * delta)
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, 1.5 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 1.5 * delta)
+			velocity.x = move_toward(velocity.x, 0.0, 0.45 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.45 * delta)
 	elif land_locked:
 		var land_brake: float = ground_deceleration * (1.4 if _land_heavy else 0.55)
 		velocity.x = move_toward(velocity.x, 0.0, land_brake * delta)
