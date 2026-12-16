@@ -306,6 +306,7 @@ func _physics_process(delta: float) -> void:
 	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
 	anim_tree.set("parameters/Crouch_Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Mace_Turn/blend_position", _turn_blend)
 
 	if _playback:
 		var current_node: StringName = _playback.get_current_node()
@@ -335,7 +336,7 @@ func _physics_process(delta: float) -> void:
 		]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle / Idle_Mace_Combat auto-advance
 		elif is_turning:
-			target_state = &"Turn"
+			target_state = &"Mace_Turn" if _mace_equipped else &"Turn"
 		else:
 			target_state = &"Idle_Mace_Combat" if _mace_equipped else &"Idle"
 		if target_state != _last_anim_target:
