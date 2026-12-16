@@ -74,7 +74,7 @@ func _resolve_fallback_nodes() -> void:
 	if not held_mace:
 		held_mace = get_node_or_null("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace") as Node3D
 	if not mace_hitbox:
-		mace_hitbox = get_node_or_null("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace/MaceHitbox") as HitboxComponent
+		mace_hitbox = get_node_or_null("MeleeHitbox") as HitboxComponent
 	if not locomotion:
 		locomotion = get_node_or_null("Components/LocomotionComponent") as KnightLocomotionComponent
 	if not dodge_comp:

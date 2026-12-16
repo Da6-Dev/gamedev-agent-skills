@@ -17,6 +17,7 @@ signal dummy_defeated()
 @export var visual_pivot: Node3D
 @export var hp_fill_bar: MeshInstance3D
 @export var torso_mesh: MeshInstance3D
+@export var lock_on_point: Marker3D
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _knockback_vel: Vector3 = Vector3.ZERO
@@ -41,6 +42,8 @@ func _ready() -> void:
 		hp_fill_bar = get_node_or_null("HPBarPivot/HPBarFill") as MeshInstance3D
 	if not torso_mesh:
 		torso_mesh = get_node_or_null("VisualPivot/Torso") as MeshInstance3D
+	if not lock_on_point:
+		lock_on_point = get_node_or_null("LockOnPoint") as Marker3D
 
 	if torso_mesh and torso_mesh.get_surface_override_material(0) is StandardMaterial3D:
 		_base_torso_mat = torso_mesh.get_surface_override_material(0) as StandardMaterial3D
@@ -109,6 +112,14 @@ func get_health() -> float:
 
 func is_defeated() -> bool:
 	return health_comp.is_dead() if health_comp else false
+
+
+func is_lock_on_valid() -> bool:
+	return not is_defeated()
+
+
+func get_lock_on_position() -> Vector3:
+	return lock_on_point.global_position if lock_on_point else global_position + Vector3(0.0, 1.25, 0.0)
 
 
 func _on_hurt(damage_amount: float, knockback_velocity: Vector3) -> void:

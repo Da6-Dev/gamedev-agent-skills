@@ -61,7 +61,7 @@ albedo_color = Color(0.84, 0.20, 0.18, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_hp_fill"]
 size = Vector3(1.10, 0.075, 0.04)
 
-[node name="TrainingDummy" type="CharacterBody3D" node_paths=PackedStringArray("health_comp", "hurtbox", "counter_hitbox", "visual_pivot", "hp_fill_bar", "torso_mesh")]
+[node name="TrainingDummy" type="CharacterBody3D" groups=["lock_on_targets"] node_paths=PackedStringArray("health_comp", "hurtbox", "counter_hitbox", "visual_pivot", "hp_fill_bar", "torso_mesh", "lock_on_point")]
 collision_layer = 4
 collision_mask = 3
 script = ExtResource("1_dummy_gd")
@@ -71,6 +71,7 @@ counter_hitbox = NodePath("CounterHitbox")
 visual_pivot = NodePath("VisualPivot")
 hp_fill_bar = NodePath("HPBarPivot/HPBarFill")
 torso_mesh = NodePath("VisualPivot/Torso")
+lock_on_point = NodePath("LockOnPoint")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.90, 0)
@@ -140,3 +141,6 @@ script = ExtResource("4_hitbox_gd")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CounterHitbox"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
 shape = SubResource("SphereShape3D_counter")
+
+[node name="LockOnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)

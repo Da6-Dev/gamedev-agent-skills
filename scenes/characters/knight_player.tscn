@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/knight_player.gd" id="1_player_gd"]
 [ext_resource type="PackedScene" path="res://scenes/characters/knight.tscn" id="2_knight_tscn"]
@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://scripts/components/health_component.gd" id="11_health_gd"]
 [ext_resource type="Script" path="res://scripts/components/stamina_component.gd" id="12_stamina_gd"]
 [ext_resource type="Script" path="res://scripts/components/hurtbox_component.gd" id="13_hurtbox_gd"]
+[ext_resource type="Script" path="res://scripts/components/hitbox_component.gd" id="14_hitbox_gd"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight"]
 radius = 0.34
@@ -21,6 +22,9 @@ height = 1.84
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight_hurtbox"]
 radius = 0.36
 height = 1.80
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_melee_arc"]
+size = Vector3(1.45, 1.35, 1.50)
 
 [node name="KnightPlayer" type="CharacterBody3D" node_paths=PackedStringArray("anim_tree", "camera_pivot", "collision_shape", "belt_mace", "held_mace", "mace_hitbox", "locomotion", "dodge_comp", "combat", "weapon", "anim_controller", "health_comp", "stamina_comp", "hurtbox")]
 collision_layer = 2
@@ -35,7 +39,7 @@ camera_pivot = NodePath("CameraPivot")
 collision_shape = NodePath("CollisionShape3D")
 belt_mace = NodePath("Knight/ARM_Knight/Skeleton3D/SM_Mace")
 held_mace = NodePath("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace")
-mace_hitbox = NodePath("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace/MaceHitbox")
+mace_hitbox = NodePath("MeleeHitbox")
 locomotion = NodePath("Components/LocomotionComponent")
 dodge_comp = NodePath("Components/DodgeComponent")
 combat = NodePath("Components/CombatComponent")
@@ -78,6 +82,17 @@ health_component = NodePath("../Components/HealthComponent")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.90, 0)
 shape = SubResource("CapsuleShape3D_knight_hurtbox")
+
+[node name="MeleeHitbox" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 64
+monitoring = false
+monitorable = false
+script = ExtResource("14_hitbox_gd")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeleeHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -0.95)
+shape = SubResource("BoxShape3D_melee_arc")
 
 [node name="Components" type="Node" parent="."]
 

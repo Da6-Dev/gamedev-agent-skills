@@ -5,6 +5,11 @@
 
 [sub_resource type="Resource" id="Resource_m6sj8"]
 script = ExtResource("1_cvxxr")
+lunge_speed = 3.15
+damage = 25.0
+hitbox_start = 0.22
+hitbox_end = 0.58
+knockback_speed = 2.8
 
 [sub_resource type="Resource" id="Resource_80y5d"]
 script = ExtResource("1_cvxxr")

@@ -1,14 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/characters/knight/knight.glb" id="1_knight_glb"]
 [ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="2_knight_mat"]
 [ext_resource type="Material" path="res://assets/weapons/mace/materials/mace_material.tres" id="3_mace_mat"]
 [ext_resource type="PackedScene" path="res://assets/weapons/mace/mace.glb" id="4_mace_glb"]
-[ext_resource type="Script" path="res://scripts/components/hitbox_component.gd" id="5_hitbox_gd"]
-
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_mace_hitbox"]
-radius = 0.22
-height = 0.62
 
 [node name="Knight" instance=ExtResource("1_knight_glb")]
 
@@ -74,17 +69,6 @@ visible = false
 
 [node name="SM_Mace" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace" index="0"]
 surface_material_override/0 = ExtResource("3_mace_mat")
-
-[node name="MaceHitbox" type="Area3D" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace"]
-collision_layer = 8
-collision_mask = 64
-monitoring = false
-monitorable = false
-script = ExtResource("5_hitbox_gd")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace/MaceHitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
-shape = SubResource("CapsuleShape3D_mace_hitbox")
 
 [node name="AnimationPlayer" parent="." index="1"]
 autoplay = &"Idle"

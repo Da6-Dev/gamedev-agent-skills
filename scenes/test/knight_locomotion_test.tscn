@@ -321,8 +321,45 @@ show_percentage = false
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
-text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  Shift+W+F: Pular  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado  |  H: Dano"
+text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  Shift+W+F: Pular  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado  |  Q/Mid/R3: Lock-on  |  H: Dano"
 
 [node name="StatusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
 text = "Estado: Idle  |  Blend: (0.00, 0.00)  |  Velocidade: 0.00 m/s"
+
+[node name="LockOnReticle" type="Control" parent="LocomotionHUD"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="OuterDiamond" type="ColorRect" parent="LocomotionHUD/LockOnReticle"]
+layout_mode = 0
+offset_left = -10.0
+offset_top = -10.0
+offset_right = 10.0
+offset_bottom = 10.0
+rotation = 0.785398
+pivot_offset = Vector2(10, 10)
+mouse_filter = 2
+color = Color(0.98, 0.85, 0.35, 0.9)
+
+[node name="InnerDiamond" type="ColorRect" parent="LocomotionHUD/LockOnReticle"]
+layout_mode = 0
+offset_left = -5.0
+offset_top = -5.0
+offset_right = 5.0
+offset_bottom = 5.0
+rotation = 0.785398
+pivot_offset = Vector2(5, 5)
+mouse_filter = 2
+color = Color(0.12, 0.12, 0.15, 0.95)
+
+[node name="CenterDot" type="ColorRect" parent="LocomotionHUD/LockOnReticle"]
+layout_mode = 0
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(1, 0.95, 0.7, 1)

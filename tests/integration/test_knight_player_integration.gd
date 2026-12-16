@@ -25,6 +25,7 @@ func run_all() -> void:
 		"test_hit_react_interrupts_actions",
 		"test_real_melee_hit_on_training_dummy",
 		"test_dummy_counter_swing_and_dodge_iframes",
+		"test_soulslike_lock_on_and_hit_stop",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -363,7 +364,7 @@ func test_real_melee_hit_on_training_dummy() -> bool:
 	player.set_simulated_input(Vector2(0.0, 1.0), false)
 	for _i: int in 180:
 		await _tree.physics_frame
-		if player.global_position.distance_to(dummy.global_position) <= 1.05:
+		if player.global_position.distance_to(dummy.global_position) <= 1.35:
 			break
 	player.clear_simulated_input()
 	await _step_physics(4)
@@ -418,5 +419,54 @@ func test_dummy_counter_swing_and_dodge_iframes() -> bool:
 	assert_approx(player.get_health(), hp_before_dodge, 0.001, "dodge i-frames block incoming enemy damage")
 	assert_false(player.is_hit_reacting(), "Knight does not flinch during dodge i-frames")
 
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_soulslike_lock_on_and_hit_stop() -> bool:
+	var bus: GameEventBus = _tree.root.get_node_or_null("EventBus") as GameEventBus
+	var lock_events: Array[Node3D] = []
+	var lock_cb := func(t: Node3D) -> void: lock_events.append(t)
+	if bus:
+		bus.lock_on_target_changed.connect(lock_cb)
+
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var dummy: TrainingDummy = arena.get_node("TrainingDummy") as TrainingDummy
+	var cam: ThirdPersonCamera = player.camera_pivot
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+
+	# Toggle lock-on while facing dummy
+	cam.toggle_lock_on()
+	await _tree.process_frame
+	assert_true(cam.is_locked_on(), "camera locks onto TrainingDummy")
+	assert_eq(cam.get_lock_on_target(), dummy, "locked target is TrainingDummy")
+	assert_eq(lock_events.size(), 1, "EventBus emitted lock_on_target_changed")
+	assert_true(hud.lock_on_reticle.visible, "HUD lock-on reticle visible")
+
+	# Strafe right while locked on -> yaw turns to keep Knight facing dummy
+	var yaw_before: float = cam.yaw
+	player.set_simulated_input(Vector2(1.0, 0.0), false)
+	await _step_seconds(0.45)
+	player.clear_simulated_input()
+	assert_gt(absf(cam.yaw - yaw_before), 0.05, "locked camera orbits smoothly while strafing")
+
+	# Test Hit-Stop activates and restores Engine.time_scale cleanly
+	assert_approx(Engine.time_scale, 1.0, 0.001, "Engine.time_scale starts at 1.0")
+	bus.hit_stop_requested.emit(0.05, 0.10)
+	assert_true(bus.is_hit_stop_active(), "hit-stop active immediately after request")
+	assert_lt(Engine.time_scale, 0.5, "Engine.time_scale slowed during hit-stop")
+	await _step_seconds(0.12)
+	assert_approx(Engine.time_scale, 1.0, 0.001, "Engine.time_scale restored to 1.0 after hit-stop")
+
+	# Toggle lock-on off
+	cam.toggle_lock_on()
+	await _tree.process_frame
+	assert_false(cam.is_locked_on(), "toggle_lock_on unlocks")
+	assert_false(hud.lock_on_reticle.visible, "HUD lock-on reticle hidden after unlock")
+
+	if bus and bus.lock_on_target_changed.is_connected(lock_cb):
+		bus.lock_on_target_changed.disconnect(lock_cb)
 	await _cleanup_arena(arena)
 	return true
