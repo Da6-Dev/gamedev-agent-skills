@@ -105,6 +105,10 @@ func test_event_bus_and_decoupled_hud() -> bool:
 	bus.player_spawned.connect(func(p: KnightPlayer) -> void: spawned_players.append(p))
 	bus.player_mace_equipped_changed.connect(func(eq: bool) -> void: equip_events.append(eq))
 
+	var state_events: int = 0
+	var state_cb := func(_s: StringName, _b: Vector2, _sp: float, _w: String) -> void: state_events += 1
+	bus.player_state_updated.connect(state_cb)
+
 	var ctx: Dictionary = await _spawn_arena()
 	var arena: Node3D = ctx["arena"]
 	var player: KnightPlayer = ctx["player"]
@@ -112,6 +116,25 @@ func test_event_bus_and_decoupled_hud() -> bool:
 
 	assert_eq(spawned_players.size(), 1, "EventBus emitted player_spawned")
 	assert_not_null(hud, "LocomotionHUD present in arena")
+	assert_false(hud.debug_visible, "HUD starts clean with debug panel collapsed")
+	assert_false(hud.controls_label.visible, "controls debug text hidden by default")
+	assert_false(hud.status_label.visible, "status debug text hidden by default")
+
+	# Settled Idle should not spam player_state_updated every frame
+	await _step_seconds(0.25)
+	var events_after_settle: int = state_events
+	await _step_seconds(0.35)
+	assert_eq(state_events, events_after_settle, "stationary Knight emits zero redundant player_state_updated signals")
+
+	# Toggle debug HUD ON via F3 key event
+	var f3_event := InputEventKey.new()
+	f3_event.keycode = KEY_F3
+	f3_event.physical_keycode = KEY_F3
+	f3_event.pressed = true
+	hud._unhandled_input(f3_event)
+	assert_true(hud.debug_visible, "F3 toggles debug HUD visible")
+	assert_true(hud.controls_label.visible, "controls debug text visible after F3")
+	assert_true(hud.status_label.visible, "status debug text visible after F3")
 
 	player.set_simulated_input(Vector2(0.0, 1.0), true)
 	await _step_seconds(0.35)
@@ -124,6 +147,20 @@ func test_event_bus_and_decoupled_hud() -> bool:
 	await _step_seconds(0.50)
 	assert_true(hud.status_label.text.contains("Na mão"), "HUD reflects Na mão after draw via EventBus")
 
+	# Second F3 toggles debug HUD OFF again cleanly
+	hud._unhandled_input(f3_event)
+	assert_false(hud.debug_visible, "second F3 hides debug HUD cleanly")
+
+	# Smooth stamina tween: right after heavy stamina spend, stamina bar tweens toward lower value
+	player.clear_simulated_input()
+	await _step_seconds(0.15)
+	var stam_before: float = hud.stamina_bar.value
+	player.trigger_heavy_attack()
+	await _step_seconds(0.10)
+	assert_lt(hud.stamina_bar.value, stam_before, "HUD stamina bar smoothly animates downward via EventBus")
+
+	if bus.player_state_updated.is_connected(state_cb):
+		bus.player_state_updated.disconnect(state_cb)
 	await _cleanup_arena(arena)
 	return true
 

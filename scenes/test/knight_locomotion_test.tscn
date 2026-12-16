@@ -319,11 +319,18 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
 value = 100.0
 show_percentage = false
 
+[node name="DebugHintLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+layout_mode = 2
+modulate = Color(0.75, 0.78, 0.85, 0.75)
+text = "[F3] Debug"
+
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
+visible = false
 layout_mode = 2
 text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  Shift+W+F: Pular  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado  |  Q/Mid/R3: Lock-on  |  H: Dano"
 
 [node name="StatusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
+visible = false
 layout_mode = 2
 text = "Estado: Idle  |  Blend: (0.00, 0.00)  |  Velocidade: 0.00 m/s"
 

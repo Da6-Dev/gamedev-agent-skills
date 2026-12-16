@@ -38,6 +38,13 @@ func test_stats_config_defaults() -> bool:
 	assert_false(step1.is_hitbox_active(0.18), "step 1 hitbox inactive during backswing windup (0.18s)")
 	assert_true(step1.is_hitbox_active(0.30), "step 1 hitbox active at visual mace contact peak (0.30s)")
 	assert_eq(cfg.get_attack_step(99), null, "unknown attack step returns null")
+
+	# Verify O(1) cache invalidation and in-place replacement handling
+	var custom_cfg := KnightStatsConfig.create_default()
+	custom_cfg.attacks[0] = KnightAttackStepData.create(77, &"Mace_Attack_1", 0.75, 0.56, 0.78, 0.54, 0.20, 0.46, 3.15)
+	assert_eq(custom_cfg.get_attack_step(77).step_id, 77, "in-place attack replacement resolves cleanly")
+	custom_cfg.invalidate_attack_cache()
+	assert_eq(custom_cfg.get_attack_step(1), null, "replaced step 1 no longer cached after invalidate")
 	return true
 
 

@@ -75,14 +75,32 @@ var _attack_cache: Dictionary[int, KnightAttackStepData] = {}
 var _cached_count: int = -1
 
 
+func invalidate_attack_cache() -> void:
+	_cached_count = -1
+	_attack_cache.clear()
+
+
+func _rebuild_attack_cache() -> void:
+	_attack_cache.clear()
+	for step: KnightAttackStepData in attacks:
+		if step:
+			_attack_cache[step.step_id] = step
+	_cached_count = attacks.size()
+
+
 func get_attack_step(step_id: int) -> KnightAttackStepData:
 	if _cached_count != attacks.size():
-		_attack_cache.clear()
+		_rebuild_attack_cache()
+	var cached: KnightAttackStepData = _attack_cache.get(step_id, null)
+	if cached and cached.step_id == step_id:
+		return cached
+	# In case an attack entry was swapped in-place without changing attacks.size()
+	if attacks.size() > 0 and not _attack_cache.is_empty():
 		for step: KnightAttackStepData in attacks:
-			if step:
-				_attack_cache[step.step_id] = step
-		_cached_count = attacks.size()
-	return _attack_cache.get(step_id, null)
+			if step and step.step_id == step_id:
+				_rebuild_attack_cache()
+				return step
+	return null
 
 
 static func create_default() -> KnightStatsConfig:

@@ -29,6 +29,8 @@ signal crouch_changed(crouching: bool)
 @export var stamina_comp: StaminaComponent
 @export var hurtbox: HurtboxComponent
 
+const WEAPON_STATUS_TEXTS: Array[String] = ["No cinto", "Na mão", "Sacando...", "Guardando..."]
+
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _prev_cam_yaw: float = 0.0
 var _simulated_input: Vector2 = Vector2.ZERO
@@ -37,7 +39,7 @@ var _use_simulated_input: bool = false
 var _event_bus: GameEventBus
 var _active_hitbox_step: int = 0
 var _last_bus_state: StringName = &""
-var _last_bus_weapon: String = ""
+var _last_bus_weapon_code: int = -1
 var _last_bus_speed: float = -1.0
 var _last_bus_blend: Vector2 = Vector2(99.0, 99.0)
 
@@ -493,22 +495,34 @@ func _can_execute_dodge_now() -> bool:
 	)
 
 
+func _weapon_state_code() -> int:
+	if is_sheathing_mace():
+		return 3
+	if is_drawing_mace():
+		return 2
+	return 1 if is_mace_equipped() else 0
+
+
 func _emit_bus_state(force: bool = false) -> void:
 	if not _event_bus:
 		return
 	var cur_state: StringName = get_current_anim_state()
 	var cur_blend: Vector2 = get_blend_position()
-	var cur_speed: float = Vector2(velocity.x, velocity.z).length()
-	var weapon_str: String = "Guardando..." if is_sheathing_mace() else (
-		"Sacando..." if is_drawing_mace() else ("Na mão" if is_mace_equipped() else "No cinto")
-	)
-	if not force and cur_state == _last_bus_state and weapon_str == _last_bus_weapon and absf(cur_speed - _last_bus_speed) < 0.01 and cur_blend.distance_to(_last_bus_blend) < 0.005:
+	var weapon_code: int = _weapon_state_code()
+	var cur_speed: float = sqrt(velocity.x * velocity.x + velocity.z * velocity.z)
+	if (
+		not force
+		and cur_state == _last_bus_state
+		and weapon_code == _last_bus_weapon_code
+		and absf(cur_speed - _last_bus_speed) < 0.01
+		and cur_blend.distance_squared_to(_last_bus_blend) < 0.000025
+	):
 		return
 	_last_bus_state = cur_state
-	_last_bus_weapon = weapon_str
+	_last_bus_weapon_code = weapon_code
 	_last_bus_speed = cur_speed
 	_last_bus_blend = cur_blend
-	_event_bus.player_state_updated.emit(cur_state, cur_blend, cur_speed, weapon_str)
+	_event_bus.player_state_updated.emit(cur_state, cur_blend, cur_speed, WEAPON_STATUS_TEXTS[weapon_code])
 
 
 func _on_dodge_started(state_name: StringName, direction: Vector2) -> void:
