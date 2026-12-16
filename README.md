@@ -1,28 +1,33 @@
 # gamedev-agent-skills
 
-Coleção enxuta de **87 skills** focadas em desenvolvimento de jogos 3D com **Godot 4 (GDScript)** e **Blender** (modelagem 3D, rigging, animação, shaders, direção de arte, gameplay, testes e engenharia de prompts) junto de um protocolo genérico [`AGENTS.md`](AGENTS.md).
+Projeto **Godot 4.8 (GDScript, Forward+)** com protótipo 3D de locomoção e combate, integrado a uma coleção enxuta de **87 skills** focadas em **Godot 4 3D** e **Blender** (modelagem, rigging, animação, shaders, direção de arte, gameplay, testes e engenharia de prompts) junto do protocolo [`AGENTS.md`](AGENTS.md).
 
-Sem configurações, temas, assets ou regras acopladas a nenhum jogo específico — pronto para ser usado como base em qualquer novo projeto.
-
-## Estrutura
+## Estrutura do Repositório
 
 ```text
 .
-├── AGENTS.md                 # Protocolo genérico de 8 fases (planejamento, skills, inspeção visual e testes)
+├── AGENTS.md                 # Protocolo obrigatório de 8 fases (planejamento, skills, inspeção visual e testes)
 ├── README.md
-└── .agents/
-    └── skills/               # 87 skills organizadas por domínio (Godot 3D, GDScript, Blender, Direção de Arte)
-        ├── melhorar-prompt/  # Skill para transformar pedidos curtos em prompts estruturados
-        ├── player-controller/
-        ├── rigging/
-        ├── animation/
-        └── ...
+├── project.godot             # Configuração do projeto Godot 4.8 (Forward+)
+├── .agents/
+│   └── skills/               # 87 skills curadas (Godot 3D, GDScript, Blender, Direção de Arte)
+│       ├── melhorar-prompt/  # Skill para transformar pedidos curtos em prompts estruturados
+│       ├── player-controller/
+│       ├── rigging/
+│       ├── animation/
+│       └── ...
+├── assets/                   # Modelos .glb, materiais .tres, texturas .png e fontes .blend (em source/)
+│   ├── characters/knight/
+│   ├── textures/env/
+│   └── weapons/mace/
+├── scenes/                   # Cenas .tscn organizadas por domínio (characters/, test/)
+└── scripts/                  # Scripts GDScript (.gd) organizados por domínio (camera/, characters/, ui/)
 ```
 
-## Como usar em um novo projeto
+## Como usar as skills em outro projeto
 
-1. Clone ou copie a pasta `.agents/` e o arquivo `AGENTS.md` para a raiz do seu novo projeto:
+1. Clone o repositório e copie apenas `.agents/` e [`AGENTS.md`](AGENTS.md) para a raiz do seu novo projeto:
    ```bash
    git clone https://github.com/Da6-Dev/gamedev-agent-skills.git
    ```
-2. Opcionalmente, adicione um documento próprio de visão do seu novo jogo e comece a desenvolver invocando as skills (ex.: `/player-controller`, `/rigging`, `/melhorar-prompt`).
+2. Caso esteja desenvolvendo diretamente neste repositório, abra `project.godot` no **Godot 4.8+** e invoque as skills conforme o fluxo do [`AGENTS.md`](AGENTS.md) (ex.: `/player-controller`, `/rigging`, `/melhorar-prompt`).

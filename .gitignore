@@ -1,28 +1,28 @@
-# Godot 4+ specific ignores
+# Godot 4+ editor cache and local overrides
 .godot/
+override.cfg
 
-# Godot-specific ignores
-*.translation
-
-# Imported textures and samples
-.import/
-
-# Mono-specific ignores
-.mono/
-data_*/
-mono_crash.*.json
-
-# Exported builds
+# Exported builds and artifacts
 export/
 builds/
+*.pck
+*.exe
+*.zip
 
-# OS / Editor / Blender / Python junk
-.DS_Store
-Thumbs.db
-*.tmp
-*.bak
+# Blender backups
 *.blend1
 *.blend2
 *.blend@
+
+# Python cache
 __pycache__/
 *.pyc
+
+# IDE / OS / Temp junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*.bak
