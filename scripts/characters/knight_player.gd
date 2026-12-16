@@ -18,6 +18,8 @@ extends CharacterBody3D
 @export var dodge_cooldown: float = 0.14
 @export var draw_duration: float = 0.867
 @export var draw_grab_time: float = 0.30
+@export var sheathe_duration: float = 0.800
+@export var sheathe_release_time: float = 0.48
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
 @export var strafe_speed_scale: float = 0.68
@@ -83,6 +85,7 @@ var _prev_cam_yaw: float = 0.0
 var _is_crouching: bool = false
 var _mace_equipped: bool = false
 var _draw_timer: float = 0.0
+var _sheathe_timer: float = 0.0
 var _attack_step: int = 0
 var _attack_elapsed: float = 0.0
 var _attack_combo_queued: bool = false
@@ -114,15 +117,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
 		_clear_attack_state()
+		if _sheathe_timer > 0.0:
+			_sheathe_timer = 0.0
+			_mace_equipped = false
+			_sync_mace_visibility(false)
 		trigger_dodge_dir(dodge_axis)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
 		trigger_attack()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0:
+	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
 		toggle_mace()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0 and _attack_step == 0:
+	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
 		_is_crouching = not _is_crouching
 		get_viewport().set_input_as_handled()
 
@@ -174,20 +181,31 @@ func is_dodging() -> bool:
 
 func trigger_draw_mace() -> void:
 	## Plays Draw_Mace, swaps mace from belt chain to right hand, and enters Idle_Mace_Combat.
-	if _mace_equipped or _draw_timer > 0.0 or _dodge_timer > 0.0:
+	if _mace_equipped or _draw_timer > 0.0 or _sheathe_timer > 0.0 or _dodge_timer > 0.0:
 		return
 	_is_crouching = false
 	_draw_timer = draw_duration
 
 
 func sheathe_mace() -> void:
+	## Plays Sheathe_Mace, returns mace to belt chain at sheathe_release_time, and enters Idle.
+	if _sheathe_timer > 0.0:
+		return
 	_clear_attack_state()
+	if _draw_timer > 0.0 and not _mace_equipped:
+		_draw_timer = 0.0
+		_sync_mace_visibility(false)
+		return
+	if not _mace_equipped:
+		return
 	_draw_timer = 0.0
-	_mace_equipped = false
-	_sync_mace_visibility(false)
+	_is_crouching = false
+	_sheathe_timer = sheathe_duration
 
 
 func toggle_mace() -> void:
+	if _sheathe_timer > 0.0:
+		return
 	if _mace_equipped or _draw_timer > 0.0:
 		sheathe_mace()
 	else:
@@ -202,9 +220,13 @@ func is_drawing_mace() -> bool:
 	return _draw_timer > 0.0
 
 
+func is_sheathing_mace() -> bool:
+	return _sheathe_timer > 0.0
+
+
 func trigger_attack() -> void:
 	## Triggers or queues the 3-hit choreographic Mace combo (auto-draws mace if sheathed).
-	if _dodge_timer > 0.0:
+	if _dodge_timer > 0.0 or _sheathe_timer > 0.0:
 		return
 	_is_crouching = false
 	if not _mace_equipped:
@@ -320,7 +342,13 @@ func _physics_process(delta: float) -> void:
 			_mace_equipped = true
 			_sync_mace_visibility(true)
 	var drawing: bool = _draw_timer > 0.0
-	if not drawing and _mace_equipped and _queued_attack and _attack_step == 0 and not dodging:
+	if _sheathe_timer > 0.0:
+		_sheathe_timer = maxf(0.0, _sheathe_timer - delta)
+		if (sheathe_duration - _sheathe_timer) >= sheathe_release_time and _mace_equipped:
+			_mace_equipped = false
+			_sync_mace_visibility(false)
+	var sheathing: bool = _sheathe_timer > 0.0
+	if not drawing and not sheathing and _mace_equipped and _queued_attack and _attack_step == 0 and not dodging:
 		_queued_attack = false
 		_start_attack_step(1)
 
@@ -345,14 +373,14 @@ func _physics_process(delta: float) -> void:
 				_start_attack_step(1)
 	var attacking: bool = _attack_step > 0
 
-	var is_moving: bool = (not dodging) and (not drawing) and (not attacking) and input_dir.length() > 0.05
+	var is_moving: bool = (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	if is_running:
 		_is_crouching = false
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not dodging and not drawing and not attacking and not is_moving and camera_pivot:
+	if not dodging and not drawing and not sheathing and not attacking and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -440,6 +468,8 @@ func _physics_process(delta: float) -> void:
 			target_state = _dodge_state
 		elif attacking:
 			target_state = ATTACK_DATA[_attack_step]["state"] as StringName
+		elif sheathing:
+			target_state = &"Sheathe_Mace"
 		elif drawing:
 			target_state = &"Draw_Mace"
 		elif is_running:
@@ -458,7 +488,7 @@ func _physics_process(delta: float) -> void:
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
 		elif current_node in [
-			&"Crouch_Up", &"Draw_Mace", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
+			&"Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
 		]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle / Idle_Mace_Combat auto-advance
