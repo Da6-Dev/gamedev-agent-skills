@@ -34,6 +34,39 @@ const CROUCH_CAMERA_HEIGHT: float = 1.08
 const STAND_CAPSULE_HEIGHT: float = 1.84
 const CROUCH_CAPSULE_HEIGHT: float = 1.30
 
+const ATTACK_DATA: Dictionary = {
+	1: {
+		"state": &"Mace_Attack_1",
+		"duration": 0.800,
+		"combo_at": 0.56,
+		"move_cancel": 0.78,
+		"dodge_cancel": 0.54,
+		"lunge_start": 0.20,
+		"lunge_end": 0.46,
+		"lunge_speed": 2.65,
+	},
+	2: {
+		"state": &"Mace_Attack_2",
+		"duration": 0.867,
+		"combo_at": 0.58,
+		"move_cancel": 0.78,
+		"dodge_cancel": 0.54,
+		"lunge_start": 0.22,
+		"lunge_end": 0.48,
+		"lunge_speed": 2.95,
+	},
+	3: {
+		"state": &"Mace_Attack_3",
+		"duration": 1.133,
+		"combo_at": 1.01,
+		"move_cancel": 0.82,
+		"dodge_cancel": 0.70,
+		"lunge_start": 0.28,
+		"lunge_end": 0.60,
+		"lunge_speed": 3.55,
+	},
+}
+
 @onready var anim_tree: AnimationTree = $AnimationTree
 @onready var camera_pivot: ThirdPersonCamera = $CameraPivot
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
@@ -50,6 +83,10 @@ var _prev_cam_yaw: float = 0.0
 var _is_crouching: bool = false
 var _mace_equipped: bool = false
 var _draw_timer: float = 0.0
+var _attack_step: int = 0
+var _attack_elapsed: float = 0.0
+var _attack_combo_queued: bool = false
+var _queued_attack: bool = false
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
@@ -72,16 +109,20 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("dodge"):
+	if event.is_action_pressed("dodge") and _can_dodge_during_attack():
 		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
+		_clear_attack_state()
 		trigger_dodge_dir(dodge_axis)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0:
+	elif event.is_action_pressed("attack"):
+		trigger_attack()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0:
 		toggle_mace()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0:
+	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0 and _attack_step == 0:
 		_is_crouching = not _is_crouching
 		get_viewport().set_input_as_handled()
 
@@ -140,6 +181,7 @@ func trigger_draw_mace() -> void:
 
 
 func sheathe_mace() -> void:
+	_clear_attack_state()
 	_draw_timer = 0.0
 	_mace_equipped = false
 	_sync_mace_visibility(false)
@@ -158,6 +200,57 @@ func is_mace_equipped() -> bool:
 
 func is_drawing_mace() -> bool:
 	return _draw_timer > 0.0
+
+
+func trigger_attack() -> void:
+	## Triggers or queues the 3-hit choreographic Mace combo (auto-draws mace if sheathed).
+	if _dodge_timer > 0.0:
+		return
+	_is_crouching = false
+	if not _mace_equipped:
+		if _draw_timer <= 0.0:
+			trigger_draw_mace()
+		_queued_attack = true
+		return
+	if _attack_step == 0:
+		_start_attack_step(1)
+	else:
+		var atk: Dictionary = ATTACK_DATA[_attack_step]
+		var u: float = _attack_elapsed / maxf(float(atk["duration"]), 0.001)
+		if _attack_step < 3 and u >= 0.10:
+			_attack_combo_queued = true
+		elif _attack_step == 3 and u >= 0.68:
+			_queued_attack = true
+
+
+func is_attacking() -> bool:
+	return _attack_step > 0
+
+
+func get_attack_step() -> int:
+	return _attack_step
+
+
+func _start_attack_step(step_num: int) -> void:
+	_attack_step = clampi(step_num, 1, 3)
+	_attack_elapsed = 0.0
+	_attack_combo_queued = false
+	_is_crouching = false
+
+
+func _clear_attack_state() -> void:
+	_attack_step = 0
+	_attack_elapsed = 0.0
+	_attack_combo_queued = false
+	_queued_attack = false
+
+
+func _can_dodge_during_attack() -> bool:
+	if _attack_step == 0:
+		return true
+	var atk: Dictionary = ATTACK_DATA[_attack_step]
+	var u: float = _attack_elapsed / maxf(float(atk["duration"]), 0.001)
+	return u >= float(atk["dodge_cancel"])
 
 
 func _sync_mace_visibility(in_hand: bool) -> void:
@@ -227,20 +320,39 @@ func _physics_process(delta: float) -> void:
 			_mace_equipped = true
 			_sync_mace_visibility(true)
 	var drawing: bool = _draw_timer > 0.0
+	if not drawing and _mace_equipped and _queued_attack and _attack_step == 0 and not dodging:
+		_queued_attack = false
+		_start_attack_step(1)
 
 	var input_dir: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 		"move_left", "move_right", "move_backward", "move_forward"
 	)
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
-	var is_moving: bool = (not dodging) and (not drawing) and input_dir.length() > 0.05
+	if _attack_step > 0:
+		_attack_elapsed += delta
+		var cur_atk: Dictionary = ATTACK_DATA[_attack_step]
+		var atk_dur: float = float(cur_atk["duration"])
+		var atk_u: float = _attack_elapsed / maxf(atk_dur, 0.001)
+		if _attack_combo_queued and _attack_step < 3 and atk_u >= float(cur_atk["combo_at"]):
+			_start_attack_step(_attack_step + 1)
+		elif atk_u >= float(cur_atk["move_cancel"]) and input_dir.length() > 0.15:
+			_clear_attack_state()
+		elif _attack_elapsed >= atk_dur or (atk_u >= 0.85 and _playback and _playback.get_current_node() == &"Idle_Mace_Combat"):
+			var replay_first: bool = _queued_attack
+			_clear_attack_state()
+			if replay_first:
+				_start_attack_step(1)
+	var attacking: bool = _attack_step > 0
+
+	var is_moving: bool = (not dodging) and (not drawing) and (not attacking) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	if is_running:
 		_is_crouching = false
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not dodging and not drawing and not is_moving and camera_pivot:
+	if not dodging and not drawing and not attacking and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -265,6 +377,16 @@ func _physics_process(delta: float) -> void:
 		var dodge_vel: Vector3 = dodge_vec.normalized() * (dodge_speed * dodge_mult)
 		velocity.x = dodge_vel.x
 		velocity.z = dodge_vel.z
+	elif attacking:
+		var lunge_atk: Dictionary = ATTACK_DATA[_attack_step]
+		var lunge_u: float = _attack_elapsed / maxf(float(lunge_atk["duration"]), 0.001)
+		if lunge_u >= float(lunge_atk["lunge_start"]) and lunge_u <= float(lunge_atk["lunge_end"]):
+			var lunge_vel: Vector3 = forward_dir * float(lunge_atk["lunge_speed"])
+			velocity.x = move_toward(velocity.x, lunge_vel.x, 22.0 * delta)
+			velocity.z = move_toward(velocity.z, lunge_vel.z, 22.0 * delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * 1.25 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * 1.25 * delta)
 	elif is_moving:
 		var target_speed: float
 		if is_running:
@@ -316,6 +438,8 @@ func _physics_process(delta: float) -> void:
 		var target_state: StringName
 		if dodging:
 			target_state = _dodge_state
+		elif attacking:
+			target_state = ATTACK_DATA[_attack_step]["state"] as StringName
 		elif drawing:
 			target_state = &"Draw_Mace"
 		elif is_running:
