@@ -3,12 +3,14 @@ extends CharacterBody3D
 ## Dark Souls-style directional locomotion controller for the Knight.
 ## - Character always faces the third-person camera yaw.
 ## - Standing still while rotating the camera plays Turn_Left / Turn_Right steps.
-## - Pressing C / Ctrl toggles Crouch_Idle (moving automatically stands up to Walk/Run).
+## - Pressing C / Ctrl toggles crouch (Crouch_Idle / 4-way Crouch_Walk; Shift+W stands to sprint).
 ## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
+## - 4-point Crouch_Walk BlendSpace2D (Forward, Backward, Left, Right).
 ## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
 ##   pure lateral strafe (A/D) or backward (S) always slows down to walk/strafe speed.
 
 @export var walk_speed: float = 2.15
+@export var crouch_walk_speed: float = 1.25
 @export var run_speed: float = 4.65
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
@@ -111,9 +113,9 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
 	var is_moving: bool = input_dir.length() > 0.05
-	if is_moving:
-		_is_crouching = false
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
+	if is_running:
+		_is_crouching = false
 
 	# Detect turn-in-place when standing still (not crouched) and rotating camera left/right
 	var is_turning: bool = false
@@ -143,7 +145,8 @@ func _physics_process(delta: float) -> void:
 			var dir_norm: Vector2 = input_dir.normalized()
 			var speed_factor: float = absf(dir_norm.y) * y_scale + absf(dir_norm.x) * strafe_speed_scale
 			speed_factor = clampf(speed_factor / maxf(1.0, absf(dir_norm.y) + absf(dir_norm.x)), 0.50, 1.0)
-			target_speed = walk_speed * speed_factor * input_dir.length()
+			var base_walk_speed: float = crouch_walk_speed if _is_crouching else walk_speed
+			target_speed = base_walk_speed * speed_factor * input_dir.length()
 
 		var desired_vel: Vector3 = move_vec.normalized() * target_speed
 		velocity.x = move_toward(velocity.x, desired_vel.x, ground_acceleration * delta)
@@ -165,10 +168,11 @@ func _physics_process(delta: float) -> void:
 		capsule.height = lerpf(capsule.height, target_cap_h, height_lerp)
 		collision_shape.position.y = capsule.height * 0.5
 
-	# 6. Drive AnimationTree StateMachine (Idle / Crouch_Down->Crouch_Idle->Crouch_Up / Turn / Walk / Run)
+	# 6. Drive AnimationTree StateMachine (Idle / Crouch_* / Turn / Walk / Run)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
 
@@ -177,11 +181,18 @@ func _physics_process(delta: float) -> void:
 		var target_state: StringName
 		if is_running:
 			target_state = &"Run"
+		elif is_moving and _is_crouching:
+			target_state = &"Crouch_Walk"
 		elif is_moving:
 			target_state = &"Walk"
 		elif _is_crouching:
-			target_state = _last_anim_target if current_node == &"Crouch_Idle" else &"Crouch_Down"
-		elif current_node in [&"Crouch_Down", &"Crouch_Idle"]:
+			if current_node == &"Crouch_Walk":
+				target_state = &"Crouch_Idle"
+			elif current_node in [&"Crouch_Down", &"Crouch_Idle"]:
+				target_state = _last_anim_target
+			else:
+				target_state = &"Crouch_Down"
+		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk"]:
 			target_state = &"Crouch_Up"
 		elif current_node == &"Crouch_Up":
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
