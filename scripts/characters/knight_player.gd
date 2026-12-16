@@ -198,29 +198,30 @@ func trigger_dodge_dir(dir: Vector2) -> void:
 	else:
 		_last_dodge_side = -_last_dodge_side
 		_dodge_dir = Vector2(_last_dodge_side, 0.0)
-	_dodge_state = _dodge_state_for_dir(_dodge_dir)
+	_dodge_state = _dodge_state_for_dir(_dodge_dir, _mace_equipped)
 	_is_crouching = false
 	_dodge_timer = dodge_duration
 
 
-func _dodge_state_for_dir(dir: Vector2) -> StringName:
+func _dodge_state_for_dir(dir: Vector2, armed: bool = false) -> StringName:
 	var deg: float = rad_to_deg(atan2(dir.x, dir.y))
+	var prefix: String = "Mace_" if armed else ""
 	if absf(deg) <= 22.5:
-		return &"Dodge_Forward"
+		return StringName(prefix + "Dodge_Forward")
 	elif deg > 22.5 and deg <= 67.5:
-		return &"Dodge_ForwardRight"
+		return StringName(prefix + "Dodge_ForwardRight")
 	elif deg > 67.5 and deg <= 112.5:
-		return &"Dodge_Right"
+		return StringName(prefix + "Dodge_Right")
 	elif deg > 112.5 and deg <= 157.5:
-		return &"Dodge_BackwardRight"
+		return StringName(prefix + "Dodge_BackwardRight")
 	elif absf(deg) > 157.5:
-		return &"Dodge_Backward"
+		return StringName(prefix + "Dodge_Backward")
 	elif deg >= -157.5 and deg < -112.5:
-		return &"Dodge_BackwardLeft"
+		return StringName(prefix + "Dodge_BackwardLeft")
 	elif deg >= -112.5 and deg < -67.5:
-		return &"Dodge_Left"
+		return StringName(prefix + "Dodge_Left")
 	else:
-		return &"Dodge_ForwardLeft"
+		return StringName(prefix + "Dodge_ForwardLeft")
 
 
 func is_dodging() -> bool:
@@ -570,9 +571,11 @@ func _physics_process(delta: float) -> void:
 	anim_tree.set("parameters/Mace_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Mace_Run/blend_position", run_blend)
 	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Mace_Crouch_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Run/blend_position", run_blend)
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
 	anim_tree.set("parameters/Crouch_Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Mace_Crouch_Turn/blend_position", _turn_blend)
 	anim_tree.set("parameters/Mace_Turn/blend_position", _turn_blend)
 
 	if _playback:
@@ -591,22 +594,27 @@ func _physics_process(delta: float) -> void:
 		elif is_running:
 			target_state = &"Mace_Run" if _mace_equipped else &"Run"
 		elif is_moving and _is_crouching:
-			target_state = &"Crouch_Walk"
+			target_state = &"Mace_Crouch_Walk" if _mace_equipped else &"Crouch_Walk"
 		elif is_moving:
 			target_state = &"Mace_Walk" if _mace_equipped else &"Walk"
 		elif _is_crouching:
-			if current_node == &"Crouch_Down":
-				target_state = _last_anim_target  # Wait for Crouch_Down AtEnd -> Crouch_Idle
-			elif current_node in [&"Crouch_Idle", &"Crouch_Turn", &"Crouch_Walk"]:
-				target_state = &"Crouch_Turn" if is_turning else &"Crouch_Idle"
+			if current_node in [&"Crouch_Down", &"Mace_Crouch_Down"]:
+				target_state = _last_anim_target  # Wait for Crouch_Down AtEnd -> Crouch_Idle / Mace_Crouch_Idle
+			elif current_node in [&"Crouch_Idle", &"Crouch_Turn", &"Crouch_Walk", &"Mace_Crouch_Idle", &"Mace_Crouch_Turn", &"Mace_Crouch_Walk"]:
+				if _mace_equipped:
+					target_state = &"Mace_Crouch_Turn" if is_turning else &"Mace_Crouch_Idle"
+				else:
+					target_state = &"Crouch_Turn" if is_turning else &"Crouch_Idle"
 			else:
-				target_state = &"Crouch_Down"
-		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
-			target_state = &"Crouch_Up"
+				target_state = &"Mace_Crouch_Down" if _mace_equipped else &"Crouch_Down"
+		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn", &"Mace_Crouch_Down", &"Mace_Crouch_Idle", &"Mace_Crouch_Walk", &"Mace_Crouch_Turn"]:
+			target_state = &"Mace_Crouch_Up" if _mace_equipped else &"Crouch_Up"
 		elif current_node in [
-			&"Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Hit_React", &"Mace_Hit_React",
+			&"Crouch_Up", &"Mace_Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Hit_React", &"Mace_Hit_React",
 			&"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
+			&"Mace_Dodge_Forward", &"Mace_Dodge_Backward", &"Mace_Dodge_Left", &"Mace_Dodge_Right",
+			&"Mace_Dodge_ForwardLeft", &"Mace_Dodge_ForwardRight", &"Mace_Dodge_BackwardLeft", &"Mace_Dodge_BackwardRight",
 		]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle / Idle_Mace_Combat auto-advance
 		elif is_turning:
