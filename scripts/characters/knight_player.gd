@@ -234,7 +234,7 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
 	var is_moving: bool = (not dodging) and (not drawing) and input_dir.length() > 0.05
-	var is_running: bool = is_moving and wants_sprint and (_mace_equipped or input_dir.y > 0.35)
+	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	if is_running:
 		_is_crouching = false
 
@@ -268,12 +268,8 @@ func _physics_process(delta: float) -> void:
 	elif is_moving:
 		var target_speed: float
 		if is_running:
-			if _mace_equipped and input_dir.y <= 0.35:
-				var lat_factor: float = 0.82 if input_dir.y >= -0.35 else 0.78
-				target_speed = run_speed * lat_factor * input_dir.length()
-			else:
-				var diag_t: float = clampf(absf(input_dir.x) / 0.707, 0.0, 1.0)
-				target_speed = run_speed * lerpf(1.0, diagonal_run_speed_scale, diag_t)
+			var diag_t: float = clampf(absf(input_dir.x) / 0.707, 0.0, 1.0)
+			target_speed = run_speed * lerpf(1.0, diagonal_run_speed_scale, diag_t)
 		else:
 			var y_scale: float = 1.0 if input_dir.y >= 0.0 else backward_speed_scale
 			var dir_norm: Vector2 = input_dir.normalized()
@@ -305,11 +301,12 @@ func _physics_process(delta: float) -> void:
 	# 6. Drive AnimationTree StateMachine (Idle / Crouch_* / Turn / Walk / Run)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
+	var run_blend: float = clampf(_anim_blend.x / 0.707, -1.0, 1.0)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Mace_Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Mace_Run/blend_position", _anim_blend)
+	anim_tree.set("parameters/Mace_Run/blend_position", run_blend)
 	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
+	anim_tree.set("parameters/Run/blend_position", run_blend)
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
 	anim_tree.set("parameters/Crouch_Turn/blend_position", _turn_blend)
 	anim_tree.set("parameters/Mace_Turn/blend_position", _turn_blend)
