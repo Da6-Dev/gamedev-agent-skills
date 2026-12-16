@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## - Character always faces the third-person camera yaw.
 ## - Standing still while rotating the camera plays Turn_Left / Turn_Right steps.
 ## - Pressing C / Ctrl toggles crouch (Crouch_Idle / 8-way Crouch_Walk / Crouch_Turn; Shift+W stands to sprint).
-## - Pressing Space / Alt (+ A/D) triggers an aerial lateral 360-deg spin dodge (Dodge_Left / Dodge_Right).
+## - Pressing Space / Alt (+ A/D) triggers a lateral aerial cambalhota/roll dodge (Dodge_Left / Dodge_Right).
 ## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
 ## - 8-point Crouch_Walk BlendSpace2D (4 cardinals + 4 diagonals).
 ## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
@@ -14,7 +14,7 @@ extends CharacterBody3D
 @export var crouch_walk_speed: float = 1.25
 @export var run_speed: float = 4.65
 @export var dodge_speed: float = 6.20
-@export var dodge_duration: float = 0.58
+@export var dodge_duration: float = 0.65
 @export var dodge_cooldown: float = 0.14
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
