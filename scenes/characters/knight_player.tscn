@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/characters/knight_player.gd" id="1_player_gd"]
 [ext_resource type="PackedScene" path="res://scenes/characters/knight.tscn" id="2_knight_tscn"]
-[ext_resource type="AnimationNodeStateMachine" path="res://assets/characters/knight/knight_anim_tree.tres" id="3_anim_sm"]
+[ext_resource type="AnimationNodeBlendTree" path="res://assets/characters/knight/knight_anim_tree.tres" id="3_anim_sm"]
 [ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="4_cam_gd"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight"]

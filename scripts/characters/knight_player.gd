@@ -40,6 +40,7 @@ extends CharacterBody3D
 @export var max_fall_speed: float = 24.0
 @export var coyote_time: float = 0.13
 @export var jump_buffer_time: float = 0.14
+@export var dodge_buffer_time: float = 0.22
 @export var air_acceleration: float = 6.0
 @export var air_speed_factor: float = 0.90
 @export var jump_forward_boost_scale: float = 1.32
@@ -142,6 +143,8 @@ var _queued_roll_attack: bool = false
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
+var _dodge_buffer_timer: float = 0.0
+var _queued_dodge_dir: Vector2 = Vector2.ZERO
 var _dodge_dir: Vector2 = Vector2.RIGHT
 var _dodge_state: StringName = &"Dodge_Right"
 var _last_dodge_side: float = -1.0
@@ -166,7 +169,7 @@ var _use_simulated_input: bool = false
 
 func _ready() -> void:
 	anim_tree.active = true
-	_playback = anim_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	_playback = anim_tree.get("parameters/Locomotion/playback") as AnimationNodeStateMachinePlayback
 	if _playback:
 		_playback.start(&"Idle")
 	if camera_pivot:
@@ -183,15 +186,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("jump"):
 		trigger_jump()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("dodge") and is_on_floor() and _land_move_lock_timer <= 0.0 and _can_dodge_during_attack():
+	elif event.is_action_pressed("dodge"):
 		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
-		_clear_attack_state()
-		if _sheathe_timer > 0.0:
-			_sheathe_timer = 0.0
-			_mace_equipped = false
-			_sync_mace_visibility(false)
 		trigger_dodge_dir(dodge_axis)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
@@ -203,7 +201,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
 		toggle_mace()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("crouch") and is_on_floor() and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
+	elif event.is_action_pressed("crouch") and is_on_floor() and _dodge_timer <= 0.0 and _attack_step == 0:
 		if _is_crouching and not _can_stand_up():
 			get_viewport().set_input_as_handled()
 			return
@@ -216,10 +214,35 @@ func trigger_dodge(side_dir: float = 0.0) -> void:
 	trigger_dodge_dir(Vector2(side_dir, 0.0))
 
 
+func _can_execute_dodge_now() -> bool:
+	var land_blocks_dodge: bool = _land_move_lock_timer > 0.0 and _land_heavy
+	return is_on_floor() and _hit_timer <= 0.0 and not land_blocks_dodge and _dodge_timer <= 0.0 and _dodge_cooldown_timer <= 0.0 and _can_dodge_during_attack()
+
+
 func trigger_dodge_dir(dir: Vector2) -> void:
-	## Triggers an 8-directional Dark Souls ground-roll dodge matching WASD input.
-	if _dodge_timer > 0.0 or _dodge_cooldown_timer > 0.0:
+	## Triggers an 8-directional Dark Souls ground-roll dodge immediately, or buffers it up to dodge_buffer_time.
+	if not _can_execute_dodge_now():
+		_dodge_buffer_timer = dodge_buffer_time
+		_queued_dodge_dir = dir
 		return
+	_execute_dodge(dir)
+
+
+func _execute_dodge(dir: Vector2) -> void:
+	_dodge_buffer_timer = 0.0
+	_jump_buffer_timer = 0.0
+	_land_timer = 0.0
+	_land_move_lock_timer = 0.0
+	_land_heavy = false
+	_clear_attack_state()
+	if _draw_timer > 0.0:
+		_draw_timer = 0.0
+		_sync_mace_visibility(_mace_equipped)
+	if _sheathe_timer > 0.0:
+		_sheathe_timer = 0.0
+		_mace_equipped = false
+		_sync_mace_visibility(false)
+	_abort_upper_body_actions()
 	if dir.length() > 0.1:
 		_dodge_dir = dir.normalized()
 		if absf(_dodge_dir.x) > 0.1:
@@ -230,6 +253,12 @@ func trigger_dodge_dir(dir: Vector2) -> void:
 	_dodge_state = _dodge_state_for_dir(_dodge_dir, _mace_equipped)
 	_is_crouching = false
 	_dodge_timer = dodge_duration
+
+
+func _abort_upper_body_actions() -> void:
+	if anim_tree:
+		anim_tree.set("parameters/UpperDraw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		anim_tree.set("parameters/UpperSheathe/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 
 
 func _dodge_state_for_dir(dir: Vector2, armed: bool = false) -> StringName:
@@ -258,27 +287,32 @@ func is_dodging() -> bool:
 
 
 func trigger_draw_mace() -> void:
-	## Plays Draw_Mace, swaps mace from belt chain to right hand, and enters Idle_Mace_Combat.
-	if _mace_equipped or _draw_timer > 0.0 or _sheathe_timer > 0.0 or _dodge_timer > 0.0:
+	## Plays upper-body Draw_Mace (even while moving/crouching), swaps mace from belt to right hand.
+	if _mace_equipped or _draw_timer > 0.0 or _sheathe_timer > 0.0 or _dodge_timer > 0.0 or _hit_timer > 0.0 or _attack_step > 0:
 		return
-	_is_crouching = false
 	_draw_timer = draw_duration
+	if anim_tree:
+		anim_tree.set("parameters/UpperSheathe/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		anim_tree.set("parameters/UpperDraw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func sheathe_mace() -> void:
-	## Plays Sheathe_Mace, returns mace to belt chain at sheathe_release_time, and enters Idle.
-	if _sheathe_timer > 0.0:
+	## Plays upper-body Sheathe_Mace (even while moving/crouching), returns mace to belt chain at sheathe_release_time.
+	if _sheathe_timer > 0.0 or _dodge_timer > 0.0 or _hit_timer > 0.0:
 		return
 	_clear_attack_state()
 	if _draw_timer > 0.0 and not _mace_equipped:
 		_draw_timer = 0.0
+		_abort_upper_body_actions()
 		_sync_mace_visibility(false)
 		return
 	if not _mace_equipped:
 		return
 	_draw_timer = 0.0
-	_is_crouching = false
 	_sheathe_timer = sheathe_duration
+	if anim_tree:
+		anim_tree.set("parameters/UpperDraw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		anim_tree.set("parameters/UpperSheathe/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func toggle_mace() -> void:
@@ -306,9 +340,11 @@ func trigger_hit_react(knockback_dir: Vector3 = Vector3.ZERO) -> void:
 	## Plays Hit_React (unarmed) or Mace_Hit_React (holding mace), interrupting active actions cleanly.
 	_clear_attack_state()
 	_dodge_timer = 0.0
+	_dodge_buffer_timer = 0.0
 	_post_dodge_window = 0.0
 	_draw_timer = 0.0
 	_sheathe_timer = 0.0
+	_abort_upper_body_actions()
 	_is_crouching = false
 	_turn_hold_timer = 0.0
 	_sync_mace_visibility(_mace_equipped)
@@ -457,6 +493,13 @@ func clear_simulated_input() -> void:
 
 
 func get_current_anim_state() -> StringName:
+	var base_state: StringName = _playback.get_current_node() if _playback else &""
+	if (_draw_timer > 0.0 or _sheathe_timer > 0.0) and base_state in [&"Idle", &"Idle_Mace_Combat"]:
+		return &"Draw_Mace" if _draw_timer > 0.0 else &"Sheathe_Mace"
+	return base_state
+
+
+func get_locomotion_state() -> StringName:
 	if _playback:
 		return _playback.get_current_node()
 	return &""
@@ -478,6 +521,8 @@ func _physics_process(delta: float) -> void:
 			_max_fall_speed = maxf(_max_fall_speed, -velocity.y)
 	if _jump_buffer_timer > 0.0:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	if _dodge_buffer_timer > 0.0:
+		_dodge_buffer_timer = maxf(0.0, _dodge_buffer_timer - delta)
 	if _jump_start_timer > 0.0:
 		_jump_start_timer = maxf(0.0, _jump_start_timer - delta)
 	if _land_move_lock_timer > 0.0:
@@ -522,13 +567,11 @@ func _physics_process(delta: float) -> void:
 		if (draw_duration - _draw_timer) >= draw_grab_time and not _mace_equipped:
 			_mace_equipped = true
 			_sync_mace_visibility(true)
-	var drawing: bool = _draw_timer > 0.0
 	if _sheathe_timer > 0.0:
 		_sheathe_timer = maxf(0.0, _sheathe_timer - delta)
 		if (sheathe_duration - _sheathe_timer) >= sheathe_release_time and _mace_equipped:
 			_mace_equipped = false
 			_sync_mace_visibility(false)
-	var sheathing: bool = _sheathe_timer > 0.0
 
 	var input_dir: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 		"move_left", "move_right", "move_backward", "move_forward"
@@ -550,6 +593,12 @@ func _physics_process(delta: float) -> void:
 			if replay_step > 0:
 				_start_attack_step(replay_step)
 	var attacking: bool = _attack_step > 0
+
+	if _dodge_buffer_timer > 0.0 and _can_execute_dodge_now():
+		var buffered_dir: Vector2 = _queued_dodge_dir if _queued_dodge_dir.length() > 0.1 else input_dir
+		_execute_dodge(buffered_dir)
+		dodging = true
+		attacking = false
 
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and (_is_running_now or _coyote_run_timer > 0.0) and not hitting and not dodging and (not attacking or _can_dodge_during_attack()) and (not _is_crouching or _can_stand_up()):
 		_coyote_timer = 0.0
@@ -582,7 +631,7 @@ func _physics_process(delta: float) -> void:
 		_land_timer = 0.0
 		_land_heavy = false
 
-	var is_moving: bool = on_ground and (not hitting) and (not dodging) and (not drawing) and (not sheathing) and (not attacking) and (not land_locked) and input_dir.length() > 0.05
+	var is_moving: bool = on_ground and (not hitting) and (not dodging) and (not attacking) and (not land_locked) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	_is_running_now = is_running
 	if on_ground:
@@ -592,7 +641,7 @@ func _physics_process(delta: float) -> void:
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if on_ground and not hitting and not dodging and not drawing and not sheathing and not attacking and not land_locked and not is_moving and camera_pivot:
+	if on_ground and not hitting and not dodging and not attacking and not land_locked and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -679,8 +728,13 @@ func _physics_process(delta: float) -> void:
 		floor_snap_length = 0.25
 		if _air_time >= 0.14 and not hitting and not dodging:
 			_land_heavy = _max_fall_speed >= heavy_land_speed
-			_land_timer = land_heavy_duration if _land_heavy else land_light_duration
-			_land_move_lock_timer = 0.36 if _land_heavy else 0.22
+			if _dodge_buffer_timer > 0.0 and not _land_heavy:
+				var buffered_land_dir: Vector2 = _queued_dodge_dir if _queued_dodge_dir.length() > 0.1 else input_dir
+				_execute_dodge(buffered_land_dir)
+				dodging = true
+			else:
+				_land_timer = land_heavy_duration if _land_heavy else land_light_duration
+				_land_move_lock_timer = 0.36 if _land_heavy else 0.22
 		_air_time = 0.0
 		_max_fall_speed = 0.0
 		_jump_start_timer = 0.0
@@ -704,16 +758,16 @@ func _physics_process(delta: float) -> void:
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	var run_blend: float = clampf(_anim_blend.x / 0.707, -1.0, 1.0)
-	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Mace_Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Mace_Run/blend_position", run_blend)
-	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Mace_Crouch_Walk/blend_position", _anim_blend)
-	anim_tree.set("parameters/Run/blend_position", run_blend)
-	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
-	anim_tree.set("parameters/Crouch_Turn/blend_position", _turn_blend)
-	anim_tree.set("parameters/Mace_Crouch_Turn/blend_position", _turn_blend)
-	anim_tree.set("parameters/Mace_Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Locomotion/Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Locomotion/Mace_Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Locomotion/Mace_Run/blend_position", run_blend)
+	anim_tree.set("parameters/Locomotion/Crouch_Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Locomotion/Mace_Crouch_Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Locomotion/Run/blend_position", run_blend)
+	anim_tree.set("parameters/Locomotion/Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Locomotion/Crouch_Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Locomotion/Mace_Crouch_Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Locomotion/Mace_Turn/blend_position", _turn_blend)
 
 	if _playback:
 		var current_node: StringName = _playback.get_current_node()
@@ -727,17 +781,13 @@ func _physics_process(delta: float) -> void:
 				target_state = &"Mace_Jump_Start" if _mace_equipped else &"Jump_Start"
 			else:
 				target_state = &"Mace_Fall" if _mace_equipped else &"Fall"
-		elif _land_timer > 0.0 and (_land_move_lock_timer > 0.0 or (not is_moving and not attacking and not drawing and not sheathing)):
+		elif _land_timer > 0.0 and (_land_move_lock_timer > 0.0 or (not is_moving and not attacking)):
 			if _land_heavy:
 				target_state = &"Mace_Land_Heavy" if _mace_equipped else &"Land_Heavy"
 			else:
 				target_state = &"Mace_Land_Light" if _mace_equipped else &"Land_Light"
 		elif attacking:
 			target_state = ATTACK_DATA[_attack_step]["state"] as StringName
-		elif sheathing:
-			target_state = &"Sheathe_Mace"
-		elif drawing:
-			target_state = &"Draw_Mace"
 		elif is_running:
 			target_state = &"Mace_Run" if _mace_equipped else &"Run"
 		elif is_moving and _is_crouching:
@@ -757,7 +807,7 @@ func _physics_process(delta: float) -> void:
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn", &"Mace_Crouch_Down", &"Mace_Crouch_Idle", &"Mace_Crouch_Walk", &"Mace_Crouch_Turn"]:
 			target_state = &"Mace_Crouch_Up" if _mace_equipped else &"Crouch_Up"
 		elif current_node in [
-			&"Crouch_Up", &"Mace_Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Hit_React", &"Mace_Hit_React",
+			&"Crouch_Up", &"Mace_Crouch_Up", &"Hit_React", &"Mace_Hit_React",
 			&"Land_Light", &"Land_Heavy", &"Mace_Land_Light", &"Mace_Land_Heavy",
 			&"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
