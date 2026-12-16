@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/knight_player.tscn" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/textures/env/courtyard_stone_grid.png" id="2_floor_tex"]
@@ -59,6 +59,36 @@ size = Vector3(1.2, 1.2, 1.2)
 albedo_color = Color(0.78, 0.62, 0.24, 1)
 metallic = 0.75
 roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_ramp"]
+size = Vector3(3.2, 0.3, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
+size = Vector3(3.2, 0.3, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_deck_mid"]
+size = Vector3(3.6, 1.4, 3.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_deck_mid"]
+size = Vector3(3.6, 1.4, 3.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step_mid"]
+size = Vector3(3.0, 2.5, 3.0)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_step_mid"]
+size = Vector3(3.0, 2.5, 3.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_deck_high"]
+size = Vector3(3.6, 3.6, 3.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_deck_high"]
+size = Vector3(3.6, 3.6, 3.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_low_arch"]
+size = Vector3(3.6, 0.6, 3.0)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_low_arch"]
+size = Vector3(3.6, 0.6, 3.0)
 
 [node name="KnightLocomotionTest" type="Node3D"]
 
@@ -173,6 +203,56 @@ surface_material_override/0 = SubResource("StandardMaterial3D_stone")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/WallEast"]
 shape = SubResource("BoxShape3D_wall")
 
+[node name="TestRamp" type="StaticBody3D" parent="Arena"]
+transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, 8, 0.56, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Arena/TestRamp"]
+mesh = SubResource("BoxMesh_ramp")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/TestRamp"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="DeckMid" type="StaticBody3D" parent="Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.7, -4)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Arena/DeckMid"]
+mesh = SubResource("BoxMesh_deck_mid")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/DeckMid"]
+shape = SubResource("BoxShape3D_deck_mid")
+
+[node name="JumpStepMid" type="StaticBody3D" parent="Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.25, -8.2)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Arena/JumpStepMid"]
+mesh = SubResource("BoxMesh_step_mid")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/JumpStepMid"]
+shape = SubResource("BoxShape3D_step_mid")
+
+[node name="DeckHigh" type="StaticBody3D" parent="Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.8, -12.6)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Arena/DeckHigh"]
+mesh = SubResource("BoxMesh_deck_high")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/DeckHigh"]
+shape = SubResource("BoxShape3D_deck_high")
+
+[node name="LowArchCeiling" type="StaticBody3D" parent="Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.8, -4)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Arena/LowArchCeiling"]
+mesh = SubResource("BoxMesh_low_arch")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Arena/LowArchCeiling"]
+shape = SubResource("BoxShape3D_low_arch")
+
 [node name="KnightPlayer" parent="." instance=ExtResource("1_player")]
 
 [node name="LocomotionHUD" type="CanvasLayer" parent="."]
@@ -182,7 +262,7 @@ player_path = NodePath("../KnightPlayer")
 [node name="Panel" type="PanelContainer" parent="LocomotionHUD"]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 980.0
+offset_right = 1070.0
 offset_bottom = 92.0
 
 [node name="Margin" type="MarginContainer" parent="LocomotionHUD/Panel"]
@@ -197,7 +277,7 @@ layout_mode = 2
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
-text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado  |  H: Dano"
+text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  F: Pular  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado  |  H: Dano"
 
 [node name="StatusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2

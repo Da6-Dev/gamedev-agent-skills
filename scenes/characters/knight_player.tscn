@@ -10,6 +10,9 @@ radius = 0.34
 height = 1.84
 
 [node name="KnightPlayer" type="CharacterBody3D"]
+floor_stop_on_slope = true
+floor_max_angle = 0.785398
+floor_snap_length = 0.25
 script = ExtResource("1_player_gd")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

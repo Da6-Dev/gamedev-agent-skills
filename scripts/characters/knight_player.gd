@@ -34,6 +34,18 @@ extends CharacterBody3D
 @export var turn_threshold_deg: float = 3.5
 @export var turn_rate_threshold: float = 0.35
 @export var turn_hold_duration: float = 0.14
+@export var jump_velocity: float = 6.40
+@export var jump_gravity_scale: float = 1.00
+@export var fall_gravity_scale: float = 1.45
+@export var max_fall_speed: float = 24.0
+@export var coyote_time: float = 0.13
+@export var jump_buffer_time: float = 0.14
+@export var air_acceleration: float = 8.5
+@export var air_speed_factor: float = 0.90
+@export var heavy_land_speed: float = 7.60
+@export var jump_start_duration: float = 0.32
+@export var land_light_duration: float = 0.34
+@export var land_heavy_duration: float = 0.64
 
 const STAND_CAMERA_HEIGHT: float = 1.48
 const CROUCH_CAMERA_HEIGHT: float = 1.08
@@ -136,6 +148,15 @@ var _hit_timer: float = 0.0
 var _hit_duration: float = 0.600
 var _hit_knockback_vel: Vector3 = Vector3.ZERO
 var _hit_restart_requested: bool = false
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _was_on_floor: bool = true
+var _air_time: float = 0.0
+var _max_fall_speed: float = 0.0
+var _jump_start_timer: float = 0.0
+var _land_timer: float = 0.0
+var _land_move_lock_timer: float = 0.0
+var _land_heavy: bool = false
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -157,7 +178,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _hit_timer > 0.0:
 		return
-	elif event.is_action_pressed("dodge") and _can_dodge_during_attack():
+	elif event.is_action_pressed("jump"):
+		trigger_jump()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("jump"):
+		release_jump()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("dodge") and is_on_floor() and _land_move_lock_timer <= 0.0 and _can_dodge_during_attack():
 		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
@@ -177,7 +204,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
 		toggle_mace()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
+	elif event.is_action_pressed("crouch") and is_on_floor() and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
+		if _is_crouching and not _can_stand_up():
+			get_viewport().set_input_as_handled()
+			return
 		_is_crouching = not _is_crouching
 		get_viewport().set_input_as_handled()
 
@@ -297,6 +327,40 @@ func is_hit_reacting() -> bool:
 	return _hit_timer > 0.0
 
 
+func trigger_jump() -> void:
+	## Buffers a vertical jump (consumed cleanly on floor or within coyote_time).
+	_jump_buffer_timer = jump_buffer_time
+
+
+func release_jump() -> void:
+	## Variable jump height: releasing Jump early cuts remaining upward lift.
+	if velocity.y > 0.0:
+		velocity.y *= 0.52
+
+
+func is_airborne() -> bool:
+	return not is_on_floor()
+
+
+func is_heavy_landing() -> bool:
+	return _land_timer > 0.0 and _land_heavy
+
+
+func _can_stand_up() -> bool:
+	var space_state := get_world_3d().direct_space_state
+	if not space_state:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.31
+	cap.height = STAND_CAPSULE_HEIGHT - 0.16
+	query.shape = cap
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, (STAND_CAPSULE_HEIGHT + 0.16) * 0.5, 0.0))
+	query.exclude = [get_rid()]
+	query.collision_mask = collision_mask
+	return space_state.intersect_shape(query, 1).is_empty()
+
+
 func trigger_attack() -> void:
 	## Triggers Mace_Run_Attack (while sprinting), Mace_Roll_Attack (during/right after roll), or 3-hit light combo when mace is held.
 	if _draw_timer > 0.0 or _sheathe_timer > 0.0 or not _mace_equipped:
@@ -409,9 +473,24 @@ func get_blend_position() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
-	# 1. Gravity
-	if not is_on_floor():
-		velocity.y -= _gravity * delta
+	# 1. Vertical timers, coyote time, jump execution, and asymmetric gravity
+	if is_on_floor():
+		_coyote_timer = coyote_time
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		_air_time += delta
+		if velocity.y < 0.0:
+			_max_fall_speed = maxf(_max_fall_speed, -velocity.y)
+	if _jump_buffer_timer > 0.0:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	if _jump_start_timer > 0.0:
+		_jump_start_timer = maxf(0.0, _jump_start_timer - delta)
+	if _land_move_lock_timer > 0.0:
+		_land_move_lock_timer = maxf(0.0, _land_move_lock_timer - delta)
+	if _land_timer > 0.0:
+		_land_timer = maxf(0.0, _land_timer - delta)
+		if _land_timer == 0.0:
+			_land_heavy = false
 
 	# 2. Track camera yaw & smoothly rotate body to face the camera
 	var yaw_diff: float = 0.0
@@ -477,15 +556,40 @@ func _physics_process(delta: float) -> void:
 				_start_attack_step(replay_step)
 	var attacking: bool = _attack_step > 0
 
-	var is_moving: bool = (not hitting) and (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not hitting and not dodging and (not attacking or _can_dodge_during_attack()) and (not _is_crouching or _can_stand_up()):
+		_coyote_timer = 0.0
+		_jump_buffer_timer = 0.0
+		_is_crouching = false
+		_clear_attack_state()
+		_land_timer = 0.0
+		_land_move_lock_timer = 0.0
+		_land_heavy = false
+		floor_snap_length = 0.0
+		velocity.y = jump_velocity
+		_jump_start_timer = jump_start_duration
+		_was_on_floor = false
+		_air_time = 0.001
+
+	if not is_on_floor():
+		var grav_scale: float = jump_gravity_scale if velocity.y > 0.0 else fall_gravity_scale
+		velocity.y = maxf(-max_fall_speed, velocity.y - _gravity * grav_scale * delta)
+	floor_snap_length = 0.0 if velocity.y > 0.0 else 0.25
+
+	var on_ground: bool = is_on_floor() and velocity.y <= 0.1
+	var land_locked: bool = _land_timer > 0.0 and _land_move_lock_timer > 0.0
+	if _land_timer > 0.0 and not land_locked and (input_dir.length() > 0.10 or attacking or dodging):
+		_land_timer = 0.0
+		_land_heavy = false
+
+	var is_moving: bool = on_ground and (not hitting) and (not dodging) and (not drawing) and (not sheathing) and (not attacking) and (not land_locked) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	_is_running_now = is_running
-	if is_running:
+	if is_running and _can_stand_up():
 		_is_crouching = false
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not hitting and not dodging and not drawing and not sheathing and not attacking and not is_moving and camera_pivot:
+	if on_ground and not hitting and not dodging and not drawing and not sheathing and not attacking and not land_locked and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -530,6 +634,20 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * 1.25 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * 1.25 * delta)
+	elif not on_ground:
+		if input_dir.length() > 0.05:
+			var air_base_spd: float = (run_speed if (wants_sprint and input_dir.y > 0.35) else walk_speed) * air_speed_factor
+			var cur_horiz: float = Vector2(velocity.x, velocity.z).length()
+			var target_air_spd: float = maxf(air_base_spd, minf(run_speed, cur_horiz))
+			var desired_air_vel: Vector3 = move_vec.normalized() * target_air_spd
+			velocity.x = move_toward(velocity.x, desired_air_vel.x, air_acceleration * delta)
+			velocity.z = move_toward(velocity.z, desired_air_vel.z, air_acceleration * delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 1.5 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 1.5 * delta)
+	elif land_locked:
+		velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * 1.4 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * 1.4 * delta)
 	elif is_moving:
 		var target_speed: float
 		if is_running:
@@ -551,6 +669,20 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * delta)
 
 	move_and_slide()
+
+	if not _was_on_floor and is_on_floor():
+		floor_snap_length = 0.25
+		if _air_time >= 0.14 and not hitting and not dodging:
+			_land_heavy = _max_fall_speed >= heavy_land_speed
+			_land_timer = land_heavy_duration if _land_heavy else land_light_duration
+			_land_move_lock_timer = 0.34 if _land_heavy else 0.06
+		_air_time = 0.0
+		_max_fall_speed = 0.0
+		_jump_start_timer = 0.0
+	elif is_on_floor():
+		_air_time = 0.0
+		_max_fall_speed = 0.0
+	_was_on_floor = is_on_floor()
 
 	# 5. Smoothly adjust camera follow height & capsule collider height for crouch
 	var height_lerp: float = minf(1.0, anim_blend_speed * delta)
@@ -585,6 +717,16 @@ func _physics_process(delta: float) -> void:
 			target_state = &"Mace_Hit_React" if _mace_equipped else &"Hit_React"
 		elif dodging:
 			target_state = _dodge_state
+		elif not is_on_floor():
+			if _jump_start_timer > 0.0 or velocity.y > 1.2:
+				target_state = &"Mace_Jump_Start" if _mace_equipped else &"Jump_Start"
+			else:
+				target_state = &"Mace_Fall_Loop" if _mace_equipped else &"Fall_Loop"
+		elif _land_timer > 0.0 and (_land_move_lock_timer > 0.0 or (not is_moving and not attacking and not drawing and not sheathing)):
+			if _land_heavy:
+				target_state = &"Mace_Land_Heavy" if _mace_equipped else &"Land_Heavy"
+			else:
+				target_state = &"Mace_Land_Light" if _mace_equipped else &"Land_Light"
 		elif attacking:
 			target_state = ATTACK_DATA[_attack_step]["state"] as StringName
 		elif sheathing:
@@ -611,6 +753,7 @@ func _physics_process(delta: float) -> void:
 			target_state = &"Mace_Crouch_Up" if _mace_equipped else &"Crouch_Up"
 		elif current_node in [
 			&"Crouch_Up", &"Mace_Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Hit_React", &"Mace_Hit_React",
+			&"Land_Light", &"Land_Heavy", &"Mace_Land_Light", &"Mace_Land_Heavy",
 			&"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
 			&"Mace_Dodge_Forward", &"Mace_Dodge_Backward", &"Mace_Dodge_Left", &"Mace_Dodge_Right",
