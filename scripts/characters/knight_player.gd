@@ -302,6 +302,7 @@ func _physics_process(delta: float) -> void:
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
+	anim_tree.set("parameters/Mace_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
@@ -320,7 +321,7 @@ func _physics_process(delta: float) -> void:
 		elif is_moving and _is_crouching:
 			target_state = &"Crouch_Walk"
 		elif is_moving:
-			target_state = &"Walk"
+			target_state = &"Mace_Walk" if _mace_equipped else &"Walk"
 		elif _is_crouching:
 			if current_node == &"Crouch_Down":
 				target_state = _last_anim_target  # Wait for Crouch_Down AtEnd -> Crouch_Idle
