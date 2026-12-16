@@ -117,9 +117,9 @@ func _physics_process(delta: float) -> void:
 	if is_running:
 		_is_crouching = false
 
-	# Detect turn-in-place when standing still (not crouched) and rotating camera left/right
+	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not is_moving and not _is_crouching and camera_pivot:
+	if not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -175,6 +175,7 @@ func _physics_process(delta: float) -> void:
 	anim_tree.set("parameters/Crouch_Walk/blend_position", _anim_blend)
 	anim_tree.set("parameters/Run/blend_position", clampf(_anim_blend.x / 0.707, -1.0, 1.0))
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
+	anim_tree.set("parameters/Crouch_Turn/blend_position", _turn_blend)
 
 	if _playback:
 		var current_node: StringName = _playback.get_current_node()
@@ -186,13 +187,13 @@ func _physics_process(delta: float) -> void:
 		elif is_moving:
 			target_state = &"Walk"
 		elif _is_crouching:
-			if current_node == &"Crouch_Walk":
-				target_state = &"Crouch_Idle"
-			elif current_node in [&"Crouch_Down", &"Crouch_Idle"]:
-				target_state = _last_anim_target
+			if current_node == &"Crouch_Down":
+				target_state = _last_anim_target  # Wait for Crouch_Down AtEnd -> Crouch_Idle
+			elif current_node in [&"Crouch_Idle", &"Crouch_Turn", &"Crouch_Walk"]:
+				target_state = &"Crouch_Turn" if is_turning else &"Crouch_Idle"
 			else:
 				target_state = &"Crouch_Down"
-		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk"]:
+		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
 		elif current_node == &"Crouch_Up":
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
