@@ -3,15 +3,19 @@ extends CharacterBody3D
 ## Dark Souls-style directional locomotion controller for the Knight.
 ## - Character always faces the third-person camera yaw.
 ## - Standing still while rotating the camera plays Turn_Left / Turn_Right steps.
-## - Pressing C / Ctrl toggles crouch (Crouch_Idle / 4-way Crouch_Walk; Shift+W stands to sprint).
+## - Pressing C / Ctrl toggles crouch (Crouch_Idle / 8-way Crouch_Walk / Crouch_Turn; Shift+W stands to sprint).
+## - Pressing Space / Alt (+ A/D) triggers an aerial lateral 360-deg spin dodge (Dodge_Left / Dodge_Right).
 ## - 6-point Walk BlendSpace2D (4 cardinals + 2 forward diagonals).
-## - 4-point Crouch_Walk BlendSpace2D (Forward, Backward, Left, Right).
+## - 8-point Crouch_Walk BlendSpace2D (4 cardinals + 4 diagonals).
 ## - 3-point Run BlendSpace1D (Forward, ForwardLeft, ForwardRight) ONLY when moving forward;
 ##   pure lateral strafe (A/D) or backward (S) always slows down to walk/strafe speed.
 
 @export var walk_speed: float = 2.15
 @export var crouch_walk_speed: float = 1.25
 @export var run_speed: float = 4.65
+@export var dodge_speed: float = 6.20
+@export var dodge_duration: float = 0.58
+@export var dodge_cooldown: float = 0.14
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
 @export var strafe_speed_scale: float = 0.68
@@ -41,6 +45,10 @@ var _turn_hold_timer: float = 0.0
 var _prev_cam_yaw: float = 0.0
 var _is_crouching: bool = false
 var _last_anim_target: StringName = &"Idle"
+var _dodge_timer: float = 0.0
+var _dodge_cooldown_timer: float = 0.0
+var _dodge_side: float = 1.0
+var _last_dodge_side: float = -1.0
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -56,9 +64,30 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("crouch"):
+	if event.is_action_pressed("dodge"):
+		var side_axis: float = _simulated_input.x if _use_simulated_input else Input.get_axis("move_left", "move_right")
+		trigger_dodge(side_axis)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0:
 		_is_crouching = not _is_crouching
 		get_viewport().set_input_as_handled()
+
+
+func trigger_dodge(side_dir: float = 0.0) -> void:
+	## Triggers a lateral aerial spin-dodge (-1 Left, +1 Right; 0 alternates automatically).
+	if _dodge_timer > 0.0 or _dodge_cooldown_timer > 0.0:
+		return
+	if absf(side_dir) > 0.1:
+		_dodge_side = -1.0 if side_dir < 0.0 else 1.0
+	else:
+		_dodge_side = -_last_dodge_side
+	_last_dodge_side = _dodge_side
+	_is_crouching = false
+	_dodge_timer = dodge_duration
+
+
+func is_dodging() -> bool:
+	return _dodge_timer > 0.0
 
 
 func set_crouching(enabled: bool) -> void:
@@ -106,20 +135,28 @@ func _physics_process(delta: float) -> void:
 		_prev_cam_yaw = camera_pivot.yaw
 		rotation.y = lerp_angle(rotation.y, camera_pivot.yaw, minf(1.0, camera_turn_speed * delta))
 
-	# 3. Read 2D strafe input & sprint button
+	# 3. Handle dodge timers & read 2D strafe input / sprint button
+	if _dodge_cooldown_timer > 0.0:
+		_dodge_cooldown_timer = maxf(0.0, _dodge_cooldown_timer - delta)
+	if _dodge_timer > 0.0:
+		_dodge_timer = maxf(0.0, _dodge_timer - delta)
+		if _dodge_timer == 0.0:
+			_dodge_cooldown_timer = dodge_cooldown
+	var dodging: bool = _dodge_timer > 0.0
+
 	var input_dir: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 		"move_left", "move_right", "move_backward", "move_forward"
 	)
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
-	var is_moving: bool = input_dir.length() > 0.05
+	var is_moving: bool = (not dodging) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	if is_running:
 		_is_crouching = false
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not is_moving and camera_pivot:
+	if not dodging and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -135,7 +172,19 @@ func _physics_process(delta: float) -> void:
 	var right_dir: Vector3 = transform.basis.x
 	var move_vec: Vector3 = (right_dir * input_dir.x) + (forward_dir * input_dir.y)
 
-	if is_moving:
+	if dodging:
+		var dodge_u: float = 1.0 - (_dodge_timer / maxf(dodge_duration, 0.001))
+		var dodge_mult: float
+		if dodge_u < 0.14:
+			dodge_mult = 0.35
+		elif dodge_u <= 0.80:
+			dodge_mult = 1.0
+		else:
+			dodge_mult = lerpf(0.65, 0.0, (dodge_u - 0.80) / 0.20)
+		var dodge_vel: Vector3 = right_dir * (_dodge_side * dodge_speed * dodge_mult)
+		velocity.x = dodge_vel.x
+		velocity.z = dodge_vel.z
+	elif is_moving:
 		var target_speed: float
 		if is_running:
 			var diag_t: float = clampf(absf(input_dir.x) / 0.707, 0.0, 1.0)
@@ -180,7 +229,9 @@ func _physics_process(delta: float) -> void:
 	if _playback:
 		var current_node: StringName = _playback.get_current_node()
 		var target_state: StringName
-		if is_running:
+		if dodging:
+			target_state = &"Dodge_Left" if _dodge_side < 0.0 else &"Dodge_Right"
+		elif is_running:
 			target_state = &"Run"
 		elif is_moving and _is_crouching:
 			target_state = &"Crouch_Walk"
@@ -195,7 +246,7 @@ func _physics_process(delta: float) -> void:
 				target_state = &"Crouch_Down"
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
-		elif current_node == &"Crouch_Up":
+		elif current_node in [&"Crouch_Up", &"Dodge_Left", &"Dodge_Right"]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
 		elif is_turning:
 			target_state = &"Turn"
