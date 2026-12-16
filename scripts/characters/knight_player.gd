@@ -133,8 +133,11 @@ func _connect_component_signals() -> void:
 			combat.attack_ended.connect(_on_combat_attack_ended)
 		if not combat.hit_react_started.is_connected(_on_combat_hit_react_started):
 			combat.hit_react_started.connect(_on_combat_hit_react_started)
-	if dodge_comp and not dodge_comp.dodge_started.is_connected(_on_dodge_started):
-		dodge_comp.dodge_started.connect(_on_dodge_started)
+	if dodge_comp:
+		if not dodge_comp.dodge_started.is_connected(_on_dodge_started):
+			dodge_comp.dodge_started.connect(_on_dodge_started)
+		if not dodge_comp.dodge_ended.is_connected(_on_dodge_ended):
+			dodge_comp.dodge_ended.connect(_on_dodge_ended)
 	if locomotion:
 		if not locomotion.jumped.is_connected(_on_locomotion_jumped):
 			locomotion.jumped.connect(_on_locomotion_jumped)
@@ -231,6 +234,8 @@ func is_sheathing_mace() -> bool:
 func trigger_hit_react(knockback_dir: Vector3 = Vector3.ZERO) -> void:
 	## Plays Hit_React (unarmed) or Mace_Hit_React (holding mace), interrupting active actions cleanly.
 	dodge_comp.cancel()
+	if hurtbox:
+		hurtbox.external_invincible = false
 	_end_mace_swing()
 	weapon.interrupt_for_hit()
 	locomotion.set_crouching(false)
@@ -375,7 +380,7 @@ func _physics_process(delta: float) -> void:
 	var can_turn: bool = on_ground and not blocked and not land_locked and not is_moving and camera_pivot != null
 	var is_turning: bool = locomotion.update_turn_in_place(can_turn, yaw_diff, cam_yaw_rate, delta)
 
-	# 2. Stamina drain/regen + dodge i-frames + active mace hitbox window
+	# 2. Stamina drain/regen + dodge i-frames
 	if is_running and stamina_comp:
 		stamina_comp.drain_continuous(config.sprint_stamina_drain, delta)
 	elif stamina_comp:
@@ -383,7 +388,6 @@ func _physics_process(delta: float) -> void:
 
 	if hurtbox:
 		hurtbox.external_invincible = dodging
-	_sync_mace_hitbox()
 
 	# 3. Compute horizontal velocity from active state priority
 	var forward_dir: Vector3 = -transform.basis.z
@@ -405,7 +409,10 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 4. Landing detection + buffered dodge on landing
+	# 4. Sync active melee hitbox AFTER move_and_slide() so lunge movement is immediately included
+	_sync_mace_hitbox()
+
+	# 5. Landing detection + buffered dodge on landing
 	if dodge_comp.has_buffered_dodge() and not is_hit_reacting() and not dodging and can_spend_stamina:
 		if locomotion.process_floor_landing(self, hitting, dodging, dodge_comp, input_dir, _armed_for_dodge()):
 			dodging = true
@@ -449,6 +456,8 @@ func _sync_mace_hitbox() -> void:
 			if atk:
 				_active_hitbox_step = cur_step
 				mace_hitbox.begin_swing(atk.damage, atk.knockback_speed)
+		else:
+			mace_hitbox.scan_now()
 	elif mace_hitbox.active:
 		_end_mace_swing()
 
@@ -507,11 +516,18 @@ func _on_dodge_started(state_name: StringName, direction: Vector2) -> void:
 	_end_mace_swing()
 	weapon.interrupt_for_dodge()
 	locomotion.set_crouching(false)
+	if hurtbox:
+		hurtbox.external_invincible = true
 	if stamina_comp:
 		stamina_comp.try_spend(config.dodge_stamina_cost)
 	dodge_started.emit(state_name, direction)
 	if _event_bus:
 		_event_bus.player_dodge_started.emit(state_name, direction)
+
+
+func _on_dodge_ended() -> void:
+	if hurtbox:
+		hurtbox.external_invincible = false
 
 
 func _on_weapon_equipped_changed(equipped: bool) -> void:

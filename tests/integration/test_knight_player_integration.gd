@@ -26,6 +26,7 @@ func run_all() -> void:
 		"test_real_melee_hit_on_training_dummy",
 		"test_dummy_counter_swing_and_dodge_iframes",
 		"test_soulslike_lock_on_and_hit_stop",
+		"test_attack_hitbox_sync_and_combo_hits",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -468,5 +469,48 @@ func test_soulslike_lock_on_and_hit_stop() -> bool:
 
 	if bus and bus.lock_on_target_changed.is_connected(lock_cb):
 		bus.lock_on_target_changed.disconnect(lock_cb)
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_attack_hitbox_sync_and_combo_hits() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var dummy: TrainingDummy = arena.get_node("TrainingDummy") as TrainingDummy
+
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 1.30)
+	player.reset_physics_interpolation()
+	await _step_physics(4)
+
+	# 1. Heavy Attack: wind-up (0.40s) must NOT hit yet; strike (0.75s) MUST hit well before 1.40s end
+	player.trigger_heavy_attack()
+	await _step_seconds(0.40)
+	assert_approx(dummy.get_health(), 100.0, 0.001, "heavy attack does not hit prematurely during windup")
+	await _step_seconds(0.40) # 0.80s total -> u ~ 0.57 (well before 1.40s end)
+	assert_approx(dummy.get_health(), 48.0, 0.001, "heavy attack hits cleanly mid-swing (52 dmg)")
+
+	# Wait for heavy recovery, reset dummy & reposition
+	await _step_seconds(0.85)
+	dummy.health_comp.reset()
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 1.30)
+	player.reset_physics_interpolation()
+	await _step_physics(4)
+
+	# 2. Full 3-hit light combo 1 -> 2 -> 3 lands all 3 hits (25 + 26 + 36 = 87 dmg -> 13 HP left)
+	player.trigger_attack()
+	await _step_seconds(0.28)
+	assert_approx(dummy.get_health(), 75.0, 0.001, "combo step 1 hits cleanly at 0.28s")
+	player.trigger_attack() # queue step 2
+	await _step_seconds(0.55)
+	assert_approx(dummy.get_health(), 49.0, 0.001, "combo step 2 hits cleanly mid-swing")
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 1.25)
+	player.reset_physics_interpolation()
+	player.trigger_attack() # queue step 3
+	await _step_seconds(0.75)
+	assert_approx(dummy.get_health(), 13.0, 0.001, "combo step 3 hits cleanly mid-swing")
+
 	await _cleanup_arena(arena)
 	return true
