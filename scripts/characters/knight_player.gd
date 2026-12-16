@@ -225,15 +225,10 @@ func is_sheathing_mace() -> bool:
 
 
 func trigger_attack() -> void:
-	## Triggers or queues the 3-hit choreographic Mace combo (auto-draws mace if sheathed).
-	if _dodge_timer > 0.0 or _sheathe_timer > 0.0:
+	## Triggers or queues the 3-hit choreographic Mace combo only while the mace is equipped in hand.
+	if _dodge_timer > 0.0 or _draw_timer > 0.0 or _sheathe_timer > 0.0 or not _mace_equipped:
 		return
 	_is_crouching = false
-	if not _mace_equipped:
-		if _draw_timer <= 0.0:
-			trigger_draw_mace()
-		_queued_attack = true
-		return
 	if _attack_step == 0:
 		_start_attack_step(1)
 	else:
@@ -348,9 +343,6 @@ func _physics_process(delta: float) -> void:
 			_mace_equipped = false
 			_sync_mace_visibility(false)
 	var sheathing: bool = _sheathe_timer > 0.0
-	if not drawing and not sheathing and _mace_equipped and _queued_attack and _attack_step == 0 and not dodging:
-		_queued_attack = false
-		_start_attack_step(1)
 
 	var input_dir: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 		"move_left", "move_right", "move_backward", "move_forward"
