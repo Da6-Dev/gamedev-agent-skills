@@ -1,8 +1,23 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/knight_player.tscn" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/textures/env/courtyard_stone_grid.png" id="2_floor_tex"]
 [ext_resource type="Script" path="res://scripts/ui/locomotion_hud.gd" id="3_hud_gd"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/training_dummy.tscn" id="4_dummy"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.76, 0.16, 0.16, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stamina_fill"]
+bg_color = Color(0.18, 0.68, 0.30, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_arena"]
 sky_top_color = Color(0.08, 0.09, 0.16, 1)
@@ -255,6 +270,9 @@ shape = SubResource("BoxShape3D_low_arch")
 
 [node name="KnightPlayer" parent="." instance=ExtResource("1_player")]
 
+[node name="TrainingDummy" parent="." instance=ExtResource("4_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
+
 [node name="LocomotionHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud_gd")
 
@@ -262,7 +280,7 @@ script = ExtResource("3_hud_gd")
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 1120.0
-offset_bottom = 92.0
+offset_bottom = 128.0
 
 [node name="Margin" type="MarginContainer" parent="LocomotionHUD/Panel"]
 layout_mode = 2
@@ -273,6 +291,33 @@ theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="LocomotionHUD/Panel/Margin"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BarsRow" type="HBoxContainer" parent="LocomotionHUD/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HPLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+layout_mode = 2
+text = "HP"
+
+[node name="HealthBar" type="ProgressBar" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+custom_minimum_size = Vector2(220, 18)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 100.0
+show_percentage = false
+
+[node name="StaminaLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+layout_mode = 2
+text = "Stamina"
+
+[node name="StaminaBar" type="ProgressBar" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+custom_minimum_size = Vector2(220, 18)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
+value = 100.0
+show_percentage = false
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2

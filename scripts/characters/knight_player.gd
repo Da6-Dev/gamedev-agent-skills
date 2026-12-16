@@ -1,7 +1,7 @@
 class_name KnightPlayer
 extends CharacterBody3D
 ## Modular Dark Souls-style directional locomotion and combat coordinator for the Knight.
-## Composes KnightStatsConfig + 5 single-responsibility Node components via signals and @export wiring.
+## Composes KnightStatsConfig + focused Node components via signals, @export wiring, and EventBus.
 
 signal mace_equipped_changed(equipped: bool)
 signal attack_started(step_id: int)
@@ -19,11 +19,15 @@ signal crouch_changed(crouching: bool)
 @export var collision_shape: CollisionShape3D
 @export var belt_mace: Node3D
 @export var held_mace: Node3D
+@export var mace_hitbox: HitboxComponent
 @export var locomotion: KnightLocomotionComponent
 @export var dodge_comp: KnightDodgeComponent
 @export var combat: KnightCombatComponent
 @export var weapon: WeaponEquipmentComponent
 @export var anim_controller: KnightAnimationController
+@export var health_comp: HealthComponent
+@export var stamina_comp: StaminaComponent
+@export var hurtbox: HurtboxComponent
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _prev_cam_yaw: float = 0.0
@@ -31,6 +35,11 @@ var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
 var _event_bus: GameEventBus
+var _active_hitbox_step: int = 0
+var _last_bus_state: StringName = &""
+var _last_bus_weapon: String = ""
+var _last_bus_speed: float = -1.0
+var _last_bus_blend: Vector2 = Vector2(99.0, 99.0)
 
 
 func _ready() -> void:
@@ -46,7 +55,11 @@ func _ready() -> void:
 		_prev_cam_yaw = camera_pivot.yaw
 	if _event_bus:
 		_event_bus.player_spawned.emit(self)
-		_emit_bus_state()
+		if health_comp:
+			_event_bus.player_health_changed.emit(health_comp.current_health, health_comp.max_health)
+		if stamina_comp:
+			_event_bus.player_stamina_changed.emit(stamina_comp.current_stamina, stamina_comp.max_stamina)
+		_emit_bus_state(true)
 
 
 func _resolve_fallback_nodes() -> void:
@@ -60,6 +73,8 @@ func _resolve_fallback_nodes() -> void:
 		belt_mace = get_node_or_null("Knight/ARM_Knight/Skeleton3D/SM_Mace") as Node3D
 	if not held_mace:
 		held_mace = get_node_or_null("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace") as Node3D
+	if not mace_hitbox:
+		mace_hitbox = get_node_or_null("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace/MaceHitbox") as HitboxComponent
 	if not locomotion:
 		locomotion = get_node_or_null("Components/LocomotionComponent") as KnightLocomotionComponent
 	if not dodge_comp:
@@ -70,6 +85,12 @@ func _resolve_fallback_nodes() -> void:
 		weapon = get_node_or_null("Components/WeaponComponent") as WeaponEquipmentComponent
 	if not anim_controller:
 		anim_controller = get_node_or_null("Components/AnimationController") as KnightAnimationController
+	if not health_comp:
+		health_comp = get_node_or_null("Components/HealthComponent") as HealthComponent
+	if not stamina_comp:
+		stamina_comp = get_node_or_null("Components/StaminaComponent") as StaminaComponent
+	if not hurtbox:
+		hurtbox = get_node_or_null("HurtboxComponent") as HurtboxComponent
 
 
 func _setup_components() -> void:
@@ -91,6 +112,15 @@ func _setup_components() -> void:
 		if not anim_controller.anim_tree:
 			anim_controller.anim_tree = anim_tree
 		anim_controller.initialize()
+	if health_comp:
+		health_comp.setup(config.max_health)
+	if stamina_comp:
+		stamina_comp.setup(config.max_stamina, config.stamina_regen_rate, config.stamina_regen_delay)
+	if mace_hitbox:
+		mace_hitbox.owner_body = self
+		mace_hitbox.end_swing()
+	if hurtbox and health_comp:
+		hurtbox.health_component = health_comp
 
 
 func _connect_component_signals() -> void:
@@ -99,6 +129,8 @@ func _connect_component_signals() -> void:
 	if combat:
 		if not combat.attack_started.is_connected(_on_combat_attack_started):
 			combat.attack_started.connect(_on_combat_attack_started)
+		if not combat.attack_ended.is_connected(_on_combat_attack_ended):
+			combat.attack_ended.connect(_on_combat_attack_ended)
 		if not combat.hit_react_started.is_connected(_on_combat_hit_react_started):
 			combat.hit_react_started.connect(_on_combat_hit_react_started)
 	if dodge_comp and not dodge_comp.dodge_started.is_connected(_on_dodge_started):
@@ -110,6 +142,14 @@ func _connect_component_signals() -> void:
 			locomotion.landed.connect(_on_locomotion_landed)
 		if not locomotion.crouch_changed.is_connected(_on_locomotion_crouch_changed):
 			locomotion.crouch_changed.connect(_on_locomotion_crouch_changed)
+	if health_comp and not health_comp.health_changed.is_connected(_on_health_changed):
+		health_comp.health_changed.connect(_on_health_changed)
+	if stamina_comp and not stamina_comp.stamina_changed.is_connected(_on_stamina_changed):
+		stamina_comp.stamina_changed.connect(_on_stamina_changed)
+	if hurtbox and not hurtbox.hurt.is_connected(_on_hurtbox_hurt):
+		hurtbox.hurt.connect(_on_hurtbox_hurt)
+	if mace_hitbox and not mace_hitbox.hit.is_connected(_on_mace_hitbox_hit):
+		mace_hitbox.hit.connect(_on_mace_hitbox_hit)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -191,6 +231,7 @@ func is_sheathing_mace() -> bool:
 func trigger_hit_react(knockback_dir: Vector3 = Vector3.ZERO) -> void:
 	## Plays Hit_React (unarmed) or Mace_Hit_React (holding mace), interrupting active actions cleanly.
 	dodge_comp.cancel()
+	_end_mace_swing()
 	weapon.interrupt_for_hit()
 	locomotion.set_crouching(false)
 	locomotion.interrupt_turn()
@@ -203,6 +244,8 @@ func is_hit_reacting() -> bool:
 
 func trigger_jump() -> void:
 	## Dark Souls jump: fixed-height running leap while sprinting forward (or within brief run coyote window).
+	if stamina_comp and not stamina_comp.can_spend():
+		return
 	locomotion.request_jump()
 
 
@@ -216,13 +259,15 @@ func is_heavy_landing() -> bool:
 
 func trigger_attack() -> void:
 	## Triggers Mace_Run_Attack (while sprinting), Mace_Roll_Attack (during/right after roll), or 3-hit light combo.
-	if combat.trigger_light_attack(locomotion.is_running(), dodge_comp.is_dodging(), weapon.is_ready_for_attack()):
+	var has_stamina: bool = not stamina_comp or stamina_comp.can_spend()
+	if combat.trigger_light_attack(locomotion.is_running(), dodge_comp.is_dodging(), weapon.is_ready_for_attack(), has_stamina):
 		locomotion.set_crouching(false)
 
 
 func trigger_heavy_attack() -> void:
 	## Triggers or queues the long-windup Heavy Mace Attack while the mace is held in hand.
-	if combat.trigger_heavy_attack(dodge_comp.is_dodging(), weapon.is_ready_for_attack()):
+	var has_stamina: bool = not stamina_comp or stamina_comp.can_spend()
+	if combat.trigger_heavy_attack(dodge_comp.is_dodging(), weapon.is_ready_for_attack(), has_stamina):
 		locomotion.set_crouching(false)
 
 
@@ -267,6 +312,22 @@ func get_blend_position() -> Vector2:
 	return anim_controller.get_blend_position()
 
 
+func get_health() -> float:
+	return health_comp.current_health if health_comp else 0.0
+
+
+func get_max_health() -> float:
+	return health_comp.max_health if health_comp else 0.0
+
+
+func get_stamina() -> float:
+	return stamina_comp.current_stamina if stamina_comp else 0.0
+
+
+func get_max_stamina() -> float:
+	return stamina_comp.max_stamina if stamina_comp else 0.0
+
+
 func _physics_process(delta: float) -> void:
 	# 1. Tick vertical, combat, dodge, and weapon timers
 	locomotion.tick_timers(delta, is_on_floor(), velocity.y)
@@ -280,16 +341,18 @@ func _physics_process(delta: float) -> void:
 		_prev_cam_yaw = camera_pivot.yaw
 		rotation.y = lerp_angle(rotation.y, camera_pivot.yaw, minf(1.0, config.camera_turn_speed * delta))
 
+	var can_spend_stamina: bool = not stamina_comp or stamina_comp.can_spend()
 	var dodge_finished: bool = dodge_comp.tick(delta)
 	if dodge_finished:
-		combat.on_dodge_finished(weapon.is_ready_for_attack())
+		combat.on_dodge_finished(weapon.is_ready_for_attack(), can_spend_stamina)
 
 	weapon.tick(delta)
 
 	var input_dir: Vector2 = _read_move_input()
-	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
+	var raw_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
+	var wants_sprint: bool = raw_sprint and can_spend_stamina
 
-	combat.tick_attack(delta, input_dir, anim_controller.get_locomotion_state())
+	combat.tick_attack(delta, input_dir, anim_controller.get_locomotion_state(), can_spend_stamina)
 
 	if dodge_comp.has_buffered_dodge() and _can_execute_dodge_now():
 		dodge_comp.try_consume_buffer(true, input_dir, _armed_for_dodge())
@@ -297,7 +360,7 @@ func _physics_process(delta: float) -> void:
 	var hitting: bool = combat.is_hit_reacting()
 	var dodging: bool = dodge_comp.is_dodging()
 	var attacking: bool = combat.is_attacking()
-	var can_jump_now: bool = not hitting and not dodging and (not attacking or combat.can_dodge_during_attack())
+	var can_jump_now: bool = can_spend_stamina and not hitting and not dodging and (not attacking or combat.can_dodge_during_attack())
 	if locomotion.try_execute_jump(self, can_jump_now, locomotion.can_stand_up(self)):
 		combat.clear_attack()
 		attacking = false
@@ -312,7 +375,17 @@ func _physics_process(delta: float) -> void:
 	var can_turn: bool = on_ground and not blocked and not land_locked and not is_moving and camera_pivot != null
 	var is_turning: bool = locomotion.update_turn_in_place(can_turn, yaw_diff, cam_yaw_rate, delta)
 
-	# 2. Compute horizontal velocity from active state priority
+	# 2. Stamina drain/regen + dodge i-frames + active mace hitbox window
+	if is_running and stamina_comp:
+		stamina_comp.drain_continuous(config.sprint_stamina_drain, delta)
+	elif stamina_comp:
+		stamina_comp.tick(delta, not dodging and not attacking)
+
+	if hurtbox:
+		hurtbox.external_invincible = dodging
+	_sync_mace_hitbox()
+
+	# 3. Compute horizontal velocity from active state priority
 	var forward_dir: Vector3 = -transform.basis.z
 	var right_dir: Vector3 = transform.basis.x
 	var move_vec: Vector3 = (right_dir * input_dir.x) + (forward_dir * input_dir.y)
@@ -332,17 +405,17 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 3. Landing detection + buffered dodge on landing
-	if dodge_comp.has_buffered_dodge() and not is_hit_reacting() and not dodging:
+	# 4. Landing detection + buffered dodge on landing
+	if dodge_comp.has_buffered_dodge() and not is_hit_reacting() and not dodging and can_spend_stamina:
 		if locomotion.process_floor_landing(self, hitting, dodging, dodge_comp, input_dir, _armed_for_dodge()):
 			dodging = true
 	else:
 		locomotion.process_floor_landing(self, hitting, dodging, null, input_dir, _armed_for_dodge())
 
-	# 4. Smoothly adjust crouch camera offset and collision capsule
+	# 5. Smoothly adjust crouch camera offset and collision capsule
 	locomotion.update_crouch_dimensions(camera_pivot, collision_shape, delta)
 
-	# 5. Drive AnimationTree blend spaces & StateMachine
+	# 6. Drive AnimationTree blend spaces & StateMachine
 	anim_controller.update_blend_parameters(input_dir, locomotion.get_turn_target(), config.anim_blend_speed, delta)
 	var consumed_restart: bool = anim_controller.sync_state_machine(
 		weapon.is_equipped(),
@@ -366,6 +439,26 @@ func _physics_process(delta: float) -> void:
 	_emit_bus_state()
 
 
+func _sync_mace_hitbox() -> void:
+	if not mace_hitbox:
+		return
+	if combat.is_hitbox_active():
+		var cur_step: int = combat.get_attack_step()
+		if not mace_hitbox.active or _active_hitbox_step != cur_step:
+			var atk: KnightAttackStepData = combat.get_active_attack_step_data()
+			if atk:
+				_active_hitbox_step = cur_step
+				mace_hitbox.begin_swing(atk.damage, atk.knockback_speed)
+	elif mace_hitbox.active:
+		_end_mace_swing()
+
+
+func _end_mace_swing() -> void:
+	_active_hitbox_step = 0
+	if mace_hitbox and mace_hitbox.active:
+		mace_hitbox.end_swing()
+
+
 func _read_move_input() -> Vector2:
 	if _use_simulated_input:
 		return _simulated_input
@@ -377,8 +470,10 @@ func _armed_for_dodge() -> bool:
 
 
 func _can_execute_dodge_now() -> bool:
+	var has_stamina: bool = not stamina_comp or stamina_comp.can_spend()
 	return (
-		is_on_floor()
+		has_stamina
+		and is_on_floor()
 		and not combat.is_hit_reacting()
 		and not locomotion.is_landing_dodge_blocked()
 		and not dodge_comp.is_dodging()
@@ -387,26 +482,33 @@ func _can_execute_dodge_now() -> bool:
 	)
 
 
-func _emit_bus_state() -> void:
+func _emit_bus_state(force: bool = false) -> void:
 	if not _event_bus:
 		return
+	var cur_state: StringName = get_current_anim_state()
+	var cur_blend: Vector2 = get_blend_position()
+	var cur_speed: float = Vector2(velocity.x, velocity.z).length()
 	var weapon_str: String = "Guardando..." if is_sheathing_mace() else (
 		"Sacando..." if is_drawing_mace() else ("Na mão" if is_mace_equipped() else "No cinto")
 	)
-	_event_bus.player_state_updated.emit(
-		get_current_anim_state(),
-		get_blend_position(),
-		Vector2(velocity.x, velocity.z).length(),
-		weapon_str
-	)
+	if not force and cur_state == _last_bus_state and weapon_str == _last_bus_weapon and absf(cur_speed - _last_bus_speed) < 0.01 and cur_blend.distance_to(_last_bus_blend) < 0.005:
+		return
+	_last_bus_state = cur_state
+	_last_bus_weapon = weapon_str
+	_last_bus_speed = cur_speed
+	_last_bus_blend = cur_blend
+	_event_bus.player_state_updated.emit(cur_state, cur_blend, cur_speed, weapon_str)
 
 
 func _on_dodge_started(state_name: StringName, direction: Vector2) -> void:
 	locomotion.clear_jump_buffer()
 	locomotion.clear_landing()
 	combat.clear_attack()
+	_end_mace_swing()
 	weapon.interrupt_for_dodge()
 	locomotion.set_crouching(false)
+	if stamina_comp:
+		stamina_comp.try_spend(config.dodge_stamina_cost)
 	dodge_started.emit(state_name, direction)
 	if _event_bus:
 		_event_bus.player_dodge_started.emit(state_name, direction)
@@ -420,9 +522,17 @@ func _on_weapon_equipped_changed(equipped: bool) -> void:
 
 func _on_combat_attack_started(step_id: int) -> void:
 	locomotion.set_crouching(false)
+	if stamina_comp:
+		var atk: KnightAttackStepData = config.get_attack_step(step_id)
+		if atk:
+			stamina_comp.try_spend(atk.stamina_cost)
 	attack_started.emit(step_id)
 	if _event_bus:
 		_event_bus.player_attack_started.emit(step_id)
+
+
+func _on_combat_attack_ended() -> void:
+	_end_mace_swing()
 
 
 func _on_combat_hit_react_started(armed: bool) -> void:
@@ -432,6 +542,8 @@ func _on_combat_hit_react_started(armed: bool) -> void:
 
 
 func _on_locomotion_jumped() -> void:
+	if stamina_comp:
+		stamina_comp.try_spend(config.jump_stamina_cost)
 	jumped.emit()
 	if _event_bus:
 		_event_bus.player_jumped.emit()
@@ -447,3 +559,25 @@ func _on_locomotion_crouch_changed(crouching: bool) -> void:
 	crouch_changed.emit(crouching)
 	if _event_bus:
 		_event_bus.player_crouch_changed.emit(crouching)
+
+
+func _on_health_changed(current: float, maximum: float) -> void:
+	if _event_bus:
+		_event_bus.player_health_changed.emit(current, maximum)
+
+
+func _on_stamina_changed(current: float, maximum: float) -> void:
+	if _event_bus:
+		_event_bus.player_stamina_changed.emit(current, maximum)
+
+
+func _on_hurtbox_hurt(_damage: float, knockback_velocity: Vector3) -> void:
+	trigger_hit_react(knockback_velocity)
+	if _event_bus:
+		_event_bus.hit_stop_requested.emit(0.055, 0.10)
+
+
+func _on_mace_hitbox_hit(target_hurtbox: HurtboxComponent, _damage: float) -> void:
+	if _event_bus:
+		_event_bus.hit_stop_requested.emit(0.045, 0.08)
+		_event_bus.sfx_requested.emit(&"mace_hit", target_hurtbox.global_position)

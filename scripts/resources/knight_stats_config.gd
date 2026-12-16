@@ -1,6 +1,15 @@
 class_name KnightStatsConfig
 extends Resource
-## Data-driven tuning configuration for KnightPlayer locomotion, dodge, weapon, and combat.
+## Data-driven tuning configuration for KnightPlayer locomotion, dodge, vitals, weapon, and combat.
+
+@export_group("Vitals & Stamina")
+@export var max_health: float = 100.0
+@export var max_stamina: float = 100.0
+@export var stamina_regen_rate: float = 28.0
+@export var stamina_regen_delay: float = 0.85
+@export var dodge_stamina_cost: float = 18.0
+@export var sprint_stamina_drain: float = 12.0
+@export var jump_stamina_cost: float = 12.0
 
 @export_group("Locomotion")
 @export var walk_speed: float = 2.15
@@ -62,22 +71,28 @@ extends Resource
 @export_group("Combat")
 @export var attacks: Array[KnightAttackStepData] = []
 
+var _attack_cache: Dictionary[int, KnightAttackStepData] = {}
+var _cached_count: int = -1
+
 
 func get_attack_step(step_id: int) -> KnightAttackStepData:
-	for step: KnightAttackStepData in attacks:
-		if step and step.step_id == step_id:
-			return step
-	return null
+	if _cached_count != attacks.size():
+		_attack_cache.clear()
+		for step: KnightAttackStepData in attacks:
+			if step:
+				_attack_cache[step.step_id] = step
+		_cached_count = attacks.size()
+	return _attack_cache.get(step_id, null)
 
 
 static func create_default() -> KnightStatsConfig:
 	var cfg := KnightStatsConfig.new()
 	cfg.attacks = [
-		KnightAttackStepData.create(1, &"Mace_Attack_1", 0.800, 0.56, 0.78, 0.54, 0.20, 0.46, 2.65),
-		KnightAttackStepData.create(2, &"Mace_Attack_2", 0.867, 0.58, 0.78, 0.54, 0.22, 0.48, 2.95),
-		KnightAttackStepData.create(3, &"Mace_Attack_3", 1.133, 1.01, 0.82, 0.70, 0.28, 0.60, 3.55),
-		KnightAttackStepData.create(4, &"Mace_Heavy_Attack", 1.400, 1.01, 0.84, 0.72, 0.36, 0.58, 4.25),
-		KnightAttackStepData.create(5, &"Mace_Run_Attack", 0.867, 0.60, 0.80, 0.58, 0.00, 0.52, 4.65),
-		KnightAttackStepData.create(6, &"Mace_Roll_Attack", 0.800, 0.58, 0.78, 0.56, 0.14, 0.46, 3.85),
+		KnightAttackStepData.create(1, &"Mace_Attack_1", 0.800, 0.56, 0.78, 0.54, 0.20, 0.46, 2.65, 24.0, 16.0, 0.24, 0.54, 2.60),
+		KnightAttackStepData.create(2, &"Mace_Attack_2", 0.867, 0.58, 0.78, 0.54, 0.22, 0.48, 2.95, 26.0, 16.0, 0.25, 0.55, 2.80),
+		KnightAttackStepData.create(3, &"Mace_Attack_3", 1.133, 1.01, 0.82, 0.70, 0.28, 0.60, 3.55, 36.0, 22.0, 0.30, 0.64, 3.80),
+		KnightAttackStepData.create(4, &"Mace_Heavy_Attack", 1.400, 1.01, 0.84, 0.72, 0.36, 0.58, 4.25, 52.0, 32.0, 0.38, 0.66, 4.80),
+		KnightAttackStepData.create(5, &"Mace_Run_Attack", 0.867, 0.60, 0.80, 0.58, 0.00, 0.52, 4.65, 30.0, 20.0, 0.22, 0.56, 3.40),
+		KnightAttackStepData.create(6, &"Mace_Roll_Attack", 0.800, 0.58, 0.78, 0.56, 0.14, 0.46, 3.85, 28.0, 18.0, 0.20, 0.52, 3.00),
 	]
 	return cfg

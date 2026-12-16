@@ -15,6 +15,10 @@ combo_at = 0.58
 lunge_start = 0.22
 lunge_end = 0.48
 lunge_speed = 2.95
+damage = 26.0
+hitbox_start = 0.25
+hitbox_end = 0.55
+knockback_speed = 2.8
 
 [sub_resource type="Resource" id="Resource_b04ff"]
 script = ExtResource("1_cvxxr")
@@ -27,6 +31,11 @@ dodge_cancel = 0.7
 lunge_start = 0.28
 lunge_end = 0.6
 lunge_speed = 3.55
+damage = 36.0
+stamina_cost = 22.0
+hitbox_start = 0.3
+hitbox_end = 0.64
+knockback_speed = 3.8
 
 [sub_resource type="Resource" id="Resource_iaytr"]
 script = ExtResource("1_cvxxr")
@@ -39,6 +48,11 @@ dodge_cancel = 0.72
 lunge_start = 0.36
 lunge_end = 0.58
 lunge_speed = 4.25
+damage = 52.0
+stamina_cost = 32.0
+hitbox_start = 0.38
+hitbox_end = 0.66
+knockback_speed = 4.8
 
 [sub_resource type="Resource" id="Resource_3set4"]
 script = ExtResource("1_cvxxr")
@@ -51,6 +65,11 @@ dodge_cancel = 0.58
 lunge_start = 0.0
 lunge_end = 0.52
 lunge_speed = 4.65
+damage = 30.0
+stamina_cost = 20.0
+hitbox_start = 0.22
+hitbox_end = 0.56
+knockback_speed = 3.4
 
 [sub_resource type="Resource" id="Resource_4cytm"]
 script = ExtResource("1_cvxxr")
@@ -60,6 +79,11 @@ combo_at = 0.58
 dodge_cancel = 0.56
 lunge_start = 0.14
 lunge_speed = 3.85
+damage = 28.0
+stamina_cost = 18.0
+hitbox_start = 0.2
+hitbox_end = 0.52
+knockback_speed = 3.0
 
 [resource]
 script = ExtResource("2_d5l4q")

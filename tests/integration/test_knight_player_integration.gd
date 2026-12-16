@@ -23,6 +23,8 @@ func run_all() -> void:
 		"test_draw_sheathe_armed_combat_and_combo",
 		"test_dodge_buffer_and_roll_attack",
 		"test_hit_react_interrupts_actions",
+		"test_real_melee_hit_on_training_dummy",
+		"test_dummy_counter_swing_and_dodge_iframes",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -62,6 +64,7 @@ func test_all_project_scenes_and_resources_load() -> bool:
 		"res://scenes/characters/knight.tscn",
 		"res://scenes/characters/knight_player.tscn",
 		"res://scenes/characters/knight_showcase.tscn",
+		"res://scenes/enemies/training_dummy.tscn",
 		"res://scenes/test/knight_locomotion_test.tscn",
 	]
 	for p: String in paths:
@@ -334,6 +337,86 @@ func test_hit_react_interrupts_actions() -> bool:
 
 	await _step_seconds(0.75)
 	assert_false(player.is_hit_reacting(), "hit react finishes cleanly")
+
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_real_melee_hit_on_training_dummy() -> bool:
+	var bus: GameEventBus = _tree.root.get_node_or_null("EventBus") as GameEventBus
+	var hit_stops: Array[float] = []
+	var hit_cb := func(dur: float, _ts: float) -> void: hit_stops.append(dur)
+	if bus:
+		bus.hit_stop_requested.connect(hit_cb)
+
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var dummy: TrainingDummy = arena.get_node("TrainingDummy") as TrainingDummy
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+	assert_not_null(dummy, "TrainingDummy spawned in arena")
+	assert_approx(dummy.get_health(), 100.0, 0.001, "dummy starts at 100 HP")
+
+	# Draw mace and walk up to the dummy (at z = -4.5)
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	player.set_simulated_input(Vector2(0.0, 1.0), false)
+	for _i: int in 180:
+		await _tree.physics_frame
+		if player.global_position.distance_to(dummy.global_position) <= 1.05:
+			break
+	player.clear_simulated_input()
+	await _step_physics(4)
+
+	var stamina_before: float = player.get_stamina()
+	var dummy_z_before: float = dummy.global_position.z
+	player.trigger_attack()
+	await _step_seconds(0.50)
+
+	assert_lt(player.get_stamina(), stamina_before, "attack consumes stamina")
+	assert_lt(hud.stamina_bar.value, stamina_before, "HUD stamina bar reflects consumption")
+	assert_lt(dummy.get_health(), 100.0, "mace hitbox damages TrainingDummy")
+	assert_lt(dummy.global_position.z, dummy_z_before, "knockback pushes TrainingDummy away")
+	assert_gt(float(hit_stops.size()), 0.0, "hit_stop_requested emitted on mace hit")
+
+	if bus and bus.hit_stop_requested.is_connected(hit_cb):
+		bus.hit_stop_requested.disconnect(hit_cb)
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_dummy_counter_swing_and_dodge_iframes() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var dummy: TrainingDummy = arena.get_node("TrainingDummy") as TrainingDummy
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+
+	# Move player directly next to dummy so CounterHitbox (r=1.15) overlaps PlayerHurtbox
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 0.8)
+	player.reset_physics_interpolation()
+	await _step_physics(4)
+
+	var hp_start: float = player.get_health()
+	dummy.trigger_counter_swing(20.0, 3.0, 0.25)
+	await _step_seconds(0.10)
+	assert_approx(player.get_health(), hp_start - 20.0, 0.001, "enemy hitbox deals 20 damage to Knight")
+	assert_true(player.is_hit_reacting(), "Knight enters hit react on enemy hit")
+	await _step_seconds(0.75)
+	assert_lt(hud.health_bar.value, hp_start, "HUD health bar updated via EventBus")
+
+	# Reposition and test dodge i-frames block damage completely
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 0.8)
+	player.reset_physics_interpolation()
+	await _step_physics(3)
+
+	var hp_before_dodge: float = player.get_health()
+	player.trigger_dodge_dir(Vector2(1.0, 0.0))
+	assert_true(player.is_dodging(), "Knight dodging")
+	dummy.trigger_counter_swing(20.0, 3.0, 0.25)
+	await _step_seconds(0.20)
+	assert_approx(player.get_health(), hp_before_dodge, 0.001, "dodge i-frames block incoming enemy damage")
+	assert_false(player.is_hit_reacting(), "Knight does not flinch during dodge i-frames")
 
 	await _cleanup_arena(arena)
 	return true

@@ -18,11 +18,13 @@ var pitch: float = 0.0
 
 func _ready() -> void:
 	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	pitch = deg_to_rad(default_pitch_deg)
 	if target:
 		yaw = target.global_rotation.y
 		global_position = target.global_position + follow_offset
 	rotation = Vector3(pitch, yaw, 0.0)
+	reset_physics_interpolation()
 
 	if capture_mouse_on_ready and not DisplayServer.get_name().begins_with("headless"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -52,6 +54,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not target:
 		return
-	var desired_pos: Vector3 = target.global_position + follow_offset
+	var target_origin: Vector3 = target.get_global_transform_interpolated().origin
+	var desired_pos: Vector3 = target_origin + follow_offset
 	global_position = global_position.lerp(desired_pos, minf(1.0, follow_speed * delta))
 	rotation = Vector3(pitch, yaw, 0.0)

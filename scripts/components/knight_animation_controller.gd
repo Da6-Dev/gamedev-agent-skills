@@ -53,8 +53,9 @@ func initialize() -> void:
 	if not anim_tree:
 		return
 	anim_tree.active = true
-	_playback = anim_tree.get("parameters/Locomotion/playback") as AnimationNodeStateMachinePlayback
-	if _playback:
+	var pb_val: Variant = anim_tree.get("parameters/Locomotion/playback")
+	if pb_val is AnimationNodeStateMachinePlayback:
+		_playback = pb_val
 		_playback.start(&"Idle")
 
 

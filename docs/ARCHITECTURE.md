@@ -5,7 +5,8 @@ Referência única de regras técnicas do projeto para manter consistência entr
 ---
 
 ## 1. Engine, Escala e Coordenadas
-- **Engine:** Godot **4.8** (`GDScript` com tipagem estática estrita, renderer `Forward Plus`).
+- **Engine:** Godot **4.8** (`GDScript` com tipagem estática estrita + warnings de declaração/cast configurados como erro, `Jolt Physics`, `Physics Interpolation` ativa, renderer `Forward Plus`).
+- **Display Padrão:** `1920x1080`, `stretch/mode = canvas_items`, `stretch/aspect = expand`.
 - **Escala:** `1 unidade = 1 metro` (tanto no Blender quanto no Godot).
 - **Eixos (Godot 3D):** Right-handed Y-up (`-Z` frente, `+X` direita, `+Y` cima).
 - **Dimensões de Referência do Knight:**
@@ -66,19 +67,21 @@ res://
 ---
 
 ## 6. Camadas de Colisão (`collision_layer` / `collision_mask`)
-- **Atual:** arena e personagem operam na camada padrão `1`.
-- **Padrão reservado para expansão (combate, inimigos e mundo):**
-  - **Layer 1 (`World`):** piso, paredes, rampas e obstáculos estáticos.
-  - **Layer 2 (`Player`):** corpo físico (`CharacterBody3D`) do jogador.
-  - **Layer 3 (`Enemy`):** corpo físico de inimigos/NPCs.
-  - **Layer 4 (`PlayerHitbox`):** áreas de dano de ataques do jogador (`Area3D`).
-  - **Layer 5 (`PlayerHurtbox`):** áreas receptoras de dano do jogador (`Area3D`).
-  - **Layer 6 (`EnemyHitbox` / `EnemyHurtbox` separáveis ou mascaradas):** ataques/hurtboxes de inimigos.
+Configuradas explicitamente em `project.godot` (`[layer_names]`):
+- **Layer 1 (`World`):** piso, paredes, rampas e obstáculos estáticos.
+- **Layer 2 (`Player`):** corpo físico (`CharacterBody3D`) do jogador (`KnightPlayer`: layer `2`, mask `1+3`).
+- **Layer 3 (`Enemy`):** corpo físico de inimigos/NPCs (`TrainingDummy`: layer `3`, mask `1+2`).
+- **Layer 4 (`PlayerHitbox`):** `HitboxComponent` (`Area3D`) da arma do jogador (`MaceHitbox`: layer `4`, mask `7`).
+- **Layer 5 (`PlayerHurtbox`):** `HurtboxComponent` (`Area3D`) do jogador (layer `5`, mask `6`, i-frames automáticos durante esquiva).
+- **Layer 6 (`EnemyHitbox`):** `HitboxComponent` (`Area3D`) de ataques inimigos (layer `6`, mask `5`).
+- **Layer 7 (`EnemyHurtbox`):** `HurtboxComponent` (`Area3D`) de inimigos (layer `7`, mask `4`).
 
 ---
 
 ## 7. Arquitetura de Gameplay & Comunicação
-- **Composição de Entidades:** `KnightPlayer` coordena componentes de responsabilidade única (`KnightLocomotionComponent`, `KnightDodgeComponent`, `KnightCombatComponent`, `WeaponEquipmentComponent`, `KnightAnimationController`) e lê parâmetros de um `KnightStatsConfig` (`.tres`).
+- **Composição de Entidades:**
+  - `KnightPlayer` coordena componentes de responsabilidade única (`KnightLocomotionComponent`, `KnightDodgeComponent`, `KnightCombatComponent`, `WeaponEquipmentComponent`, `KnightAnimationController`, `HealthComponent`, `StaminaComponent`, `HurtboxComponent` + `MaceHitbox`) e lê parâmetros de `KnightStatsConfig` (`.tres`).
+  - `TrainingDummy` (`scenes/enemies/training_dummy.tscn`) reutiliza `HealthComponent`, `HurtboxComponent` e `HitboxComponent`.
 - **Comunicação Interna vs Global:**
   - Pai ↔ Componentes: chamadas diretas de API e sinais locais do nó.
   - Sistemas independentes (HUD, áudio, VFX, hit-stop, lock-on): via autoload **`EventBus`** (`scripts/autoloads/event_bus.gd`). A UI nunca deve manter referência direta a `KnightPlayer`.

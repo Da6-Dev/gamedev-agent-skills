@@ -10,13 +10,43 @@ config_version=5
 
 [application]
 
-config/name="New Godot Project"
+config/name="Knight Action Prototype"
 run/main_scene="res://scenes/test/knight_locomotion_test.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
 EventBus="*res://scripts/autoloads/event_bus.gd"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=2
+gdscript/warnings/unsafe_cast=2
+gdscript/warnings/onready_with_cast=2
+gdscript/warnings/unused_signal=1
+gdscript/warnings/unused_parameter=1
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+3d_physics/layer_1="World"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="Enemy"
+3d_physics/layer_4="PlayerHitbox"
+3d_physics/layer_5="PlayerHurtbox"
+3d_physics/layer_6="EnemyHitbox"
+3d_physics/layer_7="EnemyHurtbox"
+
+[physics]
+
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
 
 [input]
 

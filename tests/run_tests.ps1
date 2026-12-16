@@ -1,5 +1,6 @@
 param(
-	[string]$GodotExe = "C:\Godot\Godot_v4.8-stable_win64_console.exe"
+	[string]$GodotExe = "C:\Godot\Godot_v4.8-stable_win64_console.exe",
+	[switch]$Fast
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,9 +11,11 @@ if (-not (Test-Path $GodotExe)) {
 }
 
 $logFile = Join-Path $PSScriptRoot "last_test_run.log"
-Write-Host "Running Godot headless import..."
 $ErrorActionPreference = "Continue"
-& $GodotExe --headless --path (Split-Path $PSScriptRoot -Parent) --import 2>&1 | Out-Null
+if (-not $Fast) {
+	Write-Host "Running Godot headless import..."
+	& $GodotExe --headless --path (Split-Path $PSScriptRoot -Parent) --import 2>&1 | Out-Null
+}
 
 Write-Host "Running headless test suite..."
 $rawOutput = & $GodotExe --headless --path (Split-Path $PSScriptRoot -Parent) --script res://tests/test_runner.gd 2>&1

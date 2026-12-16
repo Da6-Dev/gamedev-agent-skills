@@ -1,0 +1,142 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/training_dummy.gd" id="1_dummy_gd"]
+[ext_resource type="Script" path="res://scripts/components/health_component.gd" id="2_health_gd"]
+[ext_resource type="Script" path="res://scripts/components/hurtbox_component.gd" id="3_hurtbox_gd"]
+[ext_resource type="Script" path="res://scripts/components/hitbox_component.gd" id="4_hitbox_gd"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.36
+height = 1.80
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.44
+height = 1.84
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_counter"]
+radius = 1.15
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iron"]
+albedo_color = Color(0.24, 0.25, 0.29, 1)
+metallic = 0.7
+roughness = 0.42
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_base"]
+top_radius = 0.42
+bottom_radius = 0.48
+height = 0.14
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_post"]
+top_radius = 0.08
+bottom_radius = 0.09
+height = 1.25
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.48, 0.39, 0.28, 1)
+metallic = 0.25
+roughness = 0.65
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_torso"]
+radius = 0.28
+height = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_arms"]
+size = Vector3(0.92, 0.14, 0.16)
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.19
+height = 0.38
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hp_bg"]
+shading_mode = 0
+albedo_color = Color(0.10, 0.10, 0.12, 0.9)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hp_bg"]
+size = Vector3(1.14, 0.11, 0.03)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hp_fill"]
+shading_mode = 0
+albedo_color = Color(0.84, 0.20, 0.18, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hp_fill"]
+size = Vector3(1.10, 0.075, 0.04)
+
+[node name="TrainingDummy" type="CharacterBody3D" node_paths=PackedStringArray("health_comp", "hurtbox", "counter_hitbox", "visual_pivot", "hp_fill_bar", "torso_mesh")]
+collision_layer = 4
+collision_mask = 3
+script = ExtResource("1_dummy_gd")
+health_comp = NodePath("HealthComponent")
+hurtbox = NodePath("HurtboxComponent")
+counter_hitbox = NodePath("CounterHitbox")
+visual_pivot = NodePath("VisualPivot")
+hp_fill_bar = NodePath("HPBarPivot/HPBarFill")
+torso_mesh = NodePath("VisualPivot/Torso")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.90, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="BasePlate" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+mesh = SubResource("CylinderMesh_base")
+surface_material_override/0 = SubResource("StandardMaterial3D_iron")
+
+[node name="VisualPivot" type="Node3D" parent="."]
+
+[node name="Post" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+mesh = SubResource("CylinderMesh_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_iron")
+
+[node name="Torso" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
+mesh = SubResource("CapsuleMesh_torso")
+surface_material_override/0 = SubResource("StandardMaterial3D_armor")
+
+[node name="Shoulders" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0)
+mesh = SubResource("BoxMesh_arms")
+surface_material_override/0 = SubResource("StandardMaterial3D_iron")
+
+[node name="Head" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.66, 0)
+mesh = SubResource("SphereMesh_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_iron")
+
+[node name="HPBarPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.08, 0)
+
+[node name="HPBarBg" type="MeshInstance3D" parent="HPBarPivot"]
+mesh = SubResource("BoxMesh_hp_bg")
+surface_material_override/0 = SubResource("StandardMaterial3D_hp_bg")
+
+[node name="HPBarFill" type="MeshInstance3D" parent="HPBarPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.012)
+mesh = SubResource("BoxMesh_hp_fill")
+surface_material_override/0 = SubResource("StandardMaterial3D_hp_fill")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health_gd")
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health_component")]
+collision_layer = 64
+collision_mask = 8
+monitoring = false
+script = ExtResource("3_hurtbox_gd")
+health_component = NodePath("../HealthComponent")
+invincibility_duration = 0.08
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="CounterHitbox" type="Area3D" parent="."]
+collision_layer = 32
+collision_mask = 16
+monitoring = false
+monitorable = false
+script = ExtResource("4_hitbox_gd")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CounterHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+shape = SubResource("SphereShape3D_counter")

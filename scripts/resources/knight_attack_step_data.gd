@@ -11,6 +11,11 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var lunge_start: float = 0.20
 @export_range(0.0, 1.0, 0.01) var lunge_end: float = 0.46
 @export_range(0.0, 20.0, 0.05) var lunge_speed: float = 2.65
+@export_range(0.0, 500.0, 0.5) var damage: float = 24.0
+@export_range(0.0, 100.0, 0.5) var stamina_cost: float = 16.0
+@export_range(0.0, 1.0, 0.01) var hitbox_start: float = 0.24
+@export_range(0.0, 1.0, 0.01) var hitbox_end: float = 0.54
+@export_range(0.0, 20.0, 0.05) var knockback_speed: float = 2.60
 
 
 static func create(
@@ -22,7 +27,12 @@ static func create(
 	p_dodge_cancel: float,
 	p_lunge_start: float,
 	p_lunge_end: float,
-	p_lunge_speed: float
+	p_lunge_speed: float,
+	p_damage: float = 24.0,
+	p_stamina_cost: float = 16.0,
+	p_hitbox_start: float = 0.24,
+	p_hitbox_end: float = 0.54,
+	p_knockback_speed: float = 2.60
 ) -> KnightAttackStepData:
 	var step := KnightAttackStepData.new()
 	step.step_id = p_step_id
@@ -34,6 +44,11 @@ static func create(
 	step.lunge_start = p_lunge_start
 	step.lunge_end = p_lunge_end
 	step.lunge_speed = p_lunge_speed
+	step.damage = p_damage
+	step.stamina_cost = p_stamina_cost
+	step.hitbox_start = p_hitbox_start
+	step.hitbox_end = p_hitbox_end
+	step.knockback_speed = p_knockback_speed
 	return step
 
 
@@ -44,6 +59,11 @@ func normalized_time(elapsed: float) -> float:
 func is_lunge_active(elapsed: float) -> bool:
 	var u: float = normalized_time(elapsed)
 	return u >= lunge_start and u <= lunge_end
+
+
+func is_hitbox_active(elapsed: float) -> bool:
+	var u: float = normalized_time(elapsed)
+	return u >= hitbox_start and u <= hitbox_end
 
 
 func can_dodge_cancel(elapsed: float) -> bool:

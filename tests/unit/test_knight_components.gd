@@ -10,6 +10,8 @@ func run_all() -> void:
 		"test_dodge_buffer_and_cooldown",
 		"test_combat_combo_heavy_and_roll_attack",
 		"test_weapon_draw_sheathe_and_interrupts",
+		"test_health_and_stamina_components",
+		"test_hurtbox_invincibility",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -33,6 +35,8 @@ func test_stats_config_defaults() -> bool:
 	assert_true(step1.is_lunge_active(0.25), "step 1 lunge active mid-swing")
 	assert_false(step1.is_lunge_active(0.05), "step 1 lunge inactive at start")
 	assert_true(step1.can_dodge_cancel(0.50), "step 1 dodge-cancelable past 0.54u")
+	assert_true(step1.is_hitbox_active(0.25), "step 1 hitbox active at 0.25s")
+	assert_false(step1.is_hitbox_active(0.05), "step 1 hitbox inactive at windup")
 	assert_eq(cfg.get_attack_step(99), null, "unknown attack step returns null")
 	return true
 
@@ -185,4 +189,62 @@ func test_weapon_draw_sheathe_and_interrupts() -> bool:
 	weapon.free()
 	belt.free()
 	hand.free()
+	return true
+
+
+func test_health_and_stamina_components() -> bool:
+	var health := HealthComponent.new()
+	health.setup(100.0)
+	var died_count: Array[int] = [0]
+	health.died.connect(func() -> void: died_count[0] += 1)
+
+	assert_true(health.take_damage(35.0, Vector3.BACK), "damage applied")
+	assert_approx(health.current_health, 65.0, 0.001, "health reduced to 65")
+	health.heal(15.0)
+	assert_approx(health.current_health, 80.0, 0.001, "heal restored to 80")
+	assert_true(health.take_damage(90.0), "lethal damage kills")
+	assert_true(health.is_dead(), "health reports dead")
+	assert_eq(died_count[0], 1, "died emitted once")
+	assert_false(health.take_damage(10.0), "further damage ignored while dead")
+	health.reset()
+	assert_false(health.is_dead(), "reset revives")
+	assert_approx(health.current_health, 100.0, 0.001, "reset restores full HP")
+
+	var stamina := StaminaComponent.new()
+	stamina.setup(100.0, 30.0, 0.5)
+	assert_true(stamina.try_spend(60.0), "spend 60 succeeds")
+	assert_approx(stamina.current_stamina, 40.0, 0.001, "40 stamina left")
+	assert_true(stamina.try_spend(60.0), "Souls rule allows last spend clamping to 0")
+	assert_approx(stamina.current_stamina, 0.0, 0.001, "clamped at 0")
+	assert_false(stamina.try_spend(10.0), "cannot spend when 0")
+	stamina.tick(0.3, true) # still inside 0.5s delay
+	assert_approx(stamina.current_stamina, 0.0, 0.001, "no regen during delay")
+	stamina.tick(0.3, true) # expires delay
+	stamina.tick(1.0, true) # regens 30
+	assert_approx(stamina.current_stamina, 30.0, 0.001, "regenerates after delay")
+
+	health.free()
+	stamina.free()
+	return true
+
+
+func test_hurtbox_invincibility() -> bool:
+	var health := HealthComponent.new()
+	health.setup(100.0)
+	var hurtbox := HurtboxComponent.new()
+	hurtbox.health_component = health
+	hurtbox._ready()
+
+	hurtbox.external_invincible = true
+	assert_false(hurtbox.receive_hit(25.0, Vector3.BACK), "external i-frames block hit")
+	assert_approx(health.current_health, 100.0, 0.001, "HP untouched during i-frames")
+
+	hurtbox.external_invincible = false
+	assert_true(hurtbox.receive_hit(25.0, Vector3.BACK), "hit lands when vulnerable")
+	assert_approx(health.current_health, 75.0, 0.001, "HP reduced when vulnerable")
+
+	for child: Node in hurtbox.get_children():
+		child.free()
+	hurtbox.free()
+	health.free()
 	return true
