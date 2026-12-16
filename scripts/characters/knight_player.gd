@@ -21,8 +21,14 @@ extends CharacterBody3D
 @export var turn_rate_threshold: float = 0.35
 @export var turn_hold_duration: float = 0.14
 
+const STAND_CAMERA_HEIGHT: float = 1.48
+const CROUCH_CAMERA_HEIGHT: float = 1.08
+const STAND_CAPSULE_HEIGHT: float = 1.84
+const CROUCH_CAPSULE_HEIGHT: float = 1.30
+
 @onready var anim_tree: AnimationTree = $AnimationTree
 @onready var camera_pivot: ThirdPersonCamera = $CameraPivot
+@onready var collision_shape: CollisionShape3D = $CollisionShape3D
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _playback: AnimationNodeStateMachinePlayback
@@ -32,6 +38,7 @@ var _turn_target: float = 0.0
 var _turn_hold_timer: float = 0.0
 var _prev_cam_yaw: float = 0.0
 var _is_crouching: bool = false
+var _last_anim_target: StringName = &"Idle"
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -147,7 +154,18 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# 5. Drive AnimationTree StateMachine (Idle / Crouch / Turn / Walk / Run)
+	# 5. Smoothly adjust camera follow height & capsule collider height for crouch
+	var height_lerp: float = minf(1.0, anim_blend_speed * delta)
+	if camera_pivot:
+		var target_cam_y: float = CROUCH_CAMERA_HEIGHT if _is_crouching else STAND_CAMERA_HEIGHT
+		camera_pivot.follow_offset.y = lerpf(camera_pivot.follow_offset.y, target_cam_y, height_lerp)
+	if collision_shape and collision_shape.shape is CapsuleShape3D:
+		var capsule := collision_shape.shape as CapsuleShape3D
+		var target_cap_h: float = CROUCH_CAPSULE_HEIGHT if _is_crouching else STAND_CAPSULE_HEIGHT
+		capsule.height = lerpf(capsule.height, target_cap_h, height_lerp)
+		collision_shape.position.y = capsule.height * 0.5
+
+	# 6. Drive AnimationTree StateMachine (Idle / Crouch_Down->Crouch_Idle->Crouch_Up / Turn / Walk / Run)
 	_anim_blend = _anim_blend.move_toward(input_dir, anim_blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, _turn_target, anim_blend_speed * delta)
 	anim_tree.set("parameters/Walk/blend_position", _anim_blend)
@@ -155,13 +173,22 @@ func _physics_process(delta: float) -> void:
 	anim_tree.set("parameters/Turn/blend_position", _turn_blend)
 
 	if _playback:
+		var current_node: StringName = _playback.get_current_node()
+		var target_state: StringName
 		if is_running:
-			_playback.travel(&"Run")
+			target_state = &"Run"
 		elif is_moving:
-			_playback.travel(&"Walk")
+			target_state = &"Walk"
 		elif _is_crouching:
-			_playback.travel(&"Crouch")
+			target_state = _last_anim_target if current_node == &"Crouch_Idle" else &"Crouch_Down"
+		elif current_node in [&"Crouch_Down", &"Crouch_Idle"]:
+			target_state = &"Crouch_Up"
+		elif current_node == &"Crouch_Up":
+			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
 		elif is_turning:
-			_playback.travel(&"Turn")
+			target_state = &"Turn"
 		else:
-			_playback.travel(&"Idle")
+			target_state = &"Idle"
+		if target_state != _last_anim_target:
+			_playback.travel(target_state)
+			_last_anim_target = target_state
