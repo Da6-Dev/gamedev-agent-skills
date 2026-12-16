@@ -35,8 +35,8 @@ func test_stats_config_defaults() -> bool:
 	assert_true(step1.is_lunge_active(0.25), "step 1 lunge active mid-swing")
 	assert_false(step1.is_lunge_active(0.05), "step 1 lunge inactive at start")
 	assert_true(step1.can_dodge_cancel(0.50), "step 1 dodge-cancelable past 0.54u")
-	assert_true(step1.is_hitbox_active(0.25), "step 1 hitbox active at 0.25s")
-	assert_false(step1.is_hitbox_active(0.05), "step 1 hitbox inactive at windup")
+	assert_false(step1.is_hitbox_active(0.18), "step 1 hitbox inactive during backswing windup (0.18s)")
+	assert_true(step1.is_hitbox_active(0.30), "step 1 hitbox active at visual mace contact peak (0.30s)")
 	assert_eq(cfg.get_attack_step(99), null, "unknown attack step returns null")
 	return true
 

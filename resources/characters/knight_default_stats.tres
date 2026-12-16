@@ -7,8 +7,8 @@
 script = ExtResource("1_cvxxr")
 lunge_speed = 3.15
 damage = 25.0
-hitbox_start = 0.25
-hitbox_end = 0.56
+hitbox_start = 0.34
+hitbox_end = 0.46
 knockback_speed = 2.8
 
 [sub_resource type="Resource" id="Resource_80y5d"]
@@ -21,8 +21,8 @@ lunge_start = 0.22
 lunge_end = 0.48
 lunge_speed = 2.95
 damage = 26.0
-hitbox_start = 0.27
-hitbox_end = 0.56
+hitbox_start = 0.33
+hitbox_end = 0.45
 knockback_speed = 2.8
 
 [sub_resource type="Resource" id="Resource_b04ff"]
@@ -38,7 +38,8 @@ lunge_end = 0.6
 lunge_speed = 3.55
 damage = 36.0
 stamina_cost = 22.0
-hitbox_end = 0.72
+hitbox_start = 0.25
+hitbox_end = 0.68
 knockback_speed = 3.8
 
 [sub_resource type="Resource" id="Resource_iaytr"]
@@ -54,8 +55,8 @@ lunge_end = 0.58
 lunge_speed = 4.25
 damage = 52.0
 stamina_cost = 32.0
-hitbox_start = 0.44
-hitbox_end = 0.68
+hitbox_start = 0.49
+hitbox_end = 0.6
 knockback_speed = 4.8
 
 [sub_resource type="Resource" id="Resource_3set4"]
@@ -71,8 +72,8 @@ lunge_end = 0.52
 lunge_speed = 4.65
 damage = 30.0
 stamina_cost = 20.0
-hitbox_start = 0.3
-hitbox_end = 0.56
+hitbox_start = 0.34
+hitbox_end = 0.44
 knockback_speed = 3.4
 
 [sub_resource type="Resource" id="Resource_4cytm"]
@@ -85,8 +86,8 @@ lunge_start = 0.14
 lunge_speed = 3.85
 damage = 28.0
 stamina_cost = 18.0
-hitbox_start = 0.28
-hitbox_end = 0.56
+hitbox_start = 0.33
+hitbox_end = 0.45
 knockback_speed = 3.0
 
 [resource]

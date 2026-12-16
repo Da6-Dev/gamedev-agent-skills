@@ -181,10 +181,14 @@ func get_active_attack_step_data() -> KnightAttackStepData:
 	return config.get_attack_step(_attack_step)
 
 
-func is_hitbox_active() -> bool:
+func is_hitbox_active(anim_node: StringName = &"", anim_play_pos: float = -1.0) -> bool:
 	var atk: KnightAttackStepData = get_active_attack_step_data()
 	if not atk:
 		return false
+	if anim_node != &"":
+		if anim_node != atk.anim_state or anim_play_pos < 0.0:
+			return false
+		return atk.is_hitbox_active(anim_play_pos)
 	return atk.is_hitbox_active(_attack_elapsed)
 
 

@@ -24,7 +24,7 @@ radius = 0.36
 height = 1.80
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_melee_arc"]
-size = Vector3(1.45, 1.35, 1.50)
+size = Vector3(1.10, 1.20, 0.92)
 
 [node name="KnightPlayer" type="CharacterBody3D" node_paths=PackedStringArray("anim_tree", "camera_pivot", "collision_shape", "belt_mace", "held_mace", "mace_hitbox", "locomotion", "dodge_comp", "combat", "weapon", "anim_controller", "health_comp", "stamina_comp", "hurtbox")]
 collision_layer = 2
@@ -91,7 +91,7 @@ monitorable = false
 script = ExtResource("14_hitbox_gd")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="MeleeHitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -0.95)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, -0.58)
 shape = SubResource("BoxShape3D_melee_arc")
 
 [node name="Components" type="Node" parent="."]

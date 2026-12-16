@@ -449,7 +449,9 @@ func _physics_process(delta: float) -> void:
 func _sync_mace_hitbox() -> void:
 	if not mace_hitbox:
 		return
-	if combat.is_hitbox_active():
+	var anim_node: StringName = anim_controller.get_locomotion_state() if anim_controller else &""
+	var anim_pos: float = anim_controller.get_current_play_position() if anim_controller else -1.0
+	if combat.is_hitbox_active(anim_node, anim_pos):
 		var cur_step: int = combat.get_attack_step()
 		if not mace_hitbox.active or _active_hitbox_step != cur_step:
 			var atk: KnightAttackStepData = combat.get_active_attack_step_data()

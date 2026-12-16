@@ -180,5 +180,11 @@ func get_locomotion_state() -> StringName:
 	return _playback.get_current_node() if _playback else &""
 
 
+func get_current_play_position() -> float:
+	if not _playback:
+		return -1.0
+	return _playback.get_current_play_position()
+
+
 func get_blend_position() -> Vector2:
 	return _anim_blend

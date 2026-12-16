@@ -88,11 +88,11 @@ func get_attack_step(step_id: int) -> KnightAttackStepData:
 static func create_default() -> KnightStatsConfig:
 	var cfg := KnightStatsConfig.new()
 	cfg.attacks = [
-		KnightAttackStepData.create(1, &"Mace_Attack_1", 0.800, 0.56, 0.78, 0.54, 0.20, 0.46, 3.15, 25.0, 16.0, 0.25, 0.56, 2.80),
-		KnightAttackStepData.create(2, &"Mace_Attack_2", 0.867, 0.58, 0.78, 0.54, 0.22, 0.48, 2.95, 26.0, 16.0, 0.27, 0.56, 2.80),
-		KnightAttackStepData.create(3, &"Mace_Attack_3", 1.133, 1.01, 0.82, 0.70, 0.28, 0.60, 3.55, 36.0, 22.0, 0.24, 0.72, 3.80),
-		KnightAttackStepData.create(4, &"Mace_Heavy_Attack", 1.400, 1.01, 0.84, 0.72, 0.36, 0.58, 4.25, 52.0, 32.0, 0.44, 0.68, 4.80),
-		KnightAttackStepData.create(5, &"Mace_Run_Attack", 0.867, 0.60, 0.80, 0.58, 0.00, 0.52, 4.65, 30.0, 20.0, 0.30, 0.56, 3.40),
-		KnightAttackStepData.create(6, &"Mace_Roll_Attack", 0.800, 0.58, 0.78, 0.56, 0.14, 0.46, 3.85, 28.0, 18.0, 0.28, 0.56, 3.00),
+		KnightAttackStepData.create(1, &"Mace_Attack_1", 0.800, 0.56, 0.78, 0.54, 0.20, 0.46, 3.15, 25.0, 16.0, 0.34, 0.46, 2.80),
+		KnightAttackStepData.create(2, &"Mace_Attack_2", 0.867, 0.58, 0.78, 0.54, 0.22, 0.48, 2.95, 26.0, 16.0, 0.33, 0.45, 2.80),
+		KnightAttackStepData.create(3, &"Mace_Attack_3", 1.133, 1.01, 0.82, 0.70, 0.28, 0.60, 3.55, 36.0, 22.0, 0.25, 0.68, 3.80),
+		KnightAttackStepData.create(4, &"Mace_Heavy_Attack", 1.400, 1.01, 0.84, 0.72, 0.36, 0.58, 4.25, 52.0, 32.0, 0.49, 0.60, 4.80),
+		KnightAttackStepData.create(5, &"Mace_Run_Attack", 0.867, 0.60, 0.80, 0.58, 0.00, 0.52, 4.65, 30.0, 20.0, 0.34, 0.44, 3.40),
+		KnightAttackStepData.create(6, &"Mace_Roll_Attack", 0.800, 0.58, 0.78, 0.56, 0.14, 0.46, 3.85, 28.0, 18.0, 0.33, 0.45, 3.00),
 	]
 	return cfg

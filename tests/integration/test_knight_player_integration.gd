@@ -499,10 +499,12 @@ func test_attack_hitbox_sync_and_combo_hits() -> bool:
 	player.reset_physics_interpolation()
 	await _step_physics(4)
 
-	# 2. Full 3-hit light combo 1 -> 2 -> 3 lands all 3 hits (25 + 26 + 36 = 87 dmg -> 13 HP left)
+	# 2. Full 3-hit light combo 1 -> 2 -> 3: verify no premature windup hit, then all 3 hits land cleanly (25 + 26 + 36 = 87 dmg -> 13 HP left)
 	player.trigger_attack()
-	await _step_seconds(0.28)
-	assert_approx(dummy.get_health(), 75.0, 0.001, "combo step 1 hits cleanly at 0.28s")
+	await _step_seconds(0.24)
+	assert_approx(dummy.get_health(), 100.0, 0.001, "combo step 1 does NOT hit prematurely while mace is behind back (0.24s)")
+	await _step_seconds(0.16) # ~0.40s elapsed -> inside Mace_Attack_1 front swing arc
+	assert_approx(dummy.get_health(), 75.0, 0.001, "combo step 1 hits cleanly when mace reaches front strike arc")
 	player.trigger_attack() # queue step 2
 	await _step_seconds(0.55)
 	assert_approx(dummy.get_health(), 49.0, 0.001, "combo step 2 hits cleanly mid-swing")
@@ -511,6 +513,16 @@ func test_attack_hitbox_sync_and_combo_hits() -> bool:
 	player.trigger_attack() # queue step 3
 	await _step_seconds(0.75)
 	assert_approx(dummy.get_health(), 13.0, 0.001, "combo step 3 hits cleanly mid-swing")
+
+	# 3. Verify phantom air swing out of reach (2.35m initial center-to-center -> beyond lunge+mace reach) does NOT damage dummy
+	await _step_seconds(0.70)
+	dummy.health_comp.reset()
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 2.35)
+	player.reset_physics_interpolation()
+	await _step_physics(4)
+	player.trigger_attack()
+	await _step_seconds(0.45)
+	assert_approx(dummy.get_health(), 100.0, 0.001, "out-of-reach swing does not phantom hit dummy")
 
 	await _cleanup_arena(arena)
 	return true
