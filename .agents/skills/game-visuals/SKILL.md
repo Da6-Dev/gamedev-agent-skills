@@ -5,8 +5,7 @@ description: >
   and rendering choices. Use for "make it feel rainy", "sparkles in the air",
   "wet streets that reflect the signs", light bouncing off walls, cinematic
   atmosphere, global illumination or ray-traced reflections on a target device.
-  Not for drawing new assets (create-game-assets), shader math (shader-basics),
- .
+  Not for shader math (shader-basics).
 ---
 
 # Game Visuals
