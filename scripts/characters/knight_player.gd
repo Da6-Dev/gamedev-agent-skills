@@ -47,7 +47,8 @@ var _is_crouching: bool = false
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
-var _dodge_side: float = 1.0
+var _dodge_dir: Vector2 = Vector2.RIGHT
+var _dodge_state: StringName = &"Dodge_Right"
 var _last_dodge_side: float = -1.0
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
@@ -65,8 +66,10 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("dodge"):
-		var side_axis: float = _simulated_input.x if _use_simulated_input else Input.get_axis("move_left", "move_right")
-		trigger_dodge(side_axis)
+		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
+			"move_left", "move_right", "move_backward", "move_forward"
+		)
+		trigger_dodge_dir(dodge_axis)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0:
 		_is_crouching = not _is_crouching
@@ -74,16 +77,44 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func trigger_dodge(side_dir: float = 0.0) -> void:
-	## Triggers a lateral aerial spin-dodge (-1 Left, +1 Right; 0 alternates automatically).
+	## Convenience wrapper for lateral-only dodges (-1 Left, +1 Right; 0 alternates).
+	trigger_dodge_dir(Vector2(side_dir, 0.0))
+
+
+func trigger_dodge_dir(dir: Vector2) -> void:
+	## Triggers an 8-directional Dark Souls ground-roll dodge matching WASD input.
 	if _dodge_timer > 0.0 or _dodge_cooldown_timer > 0.0:
 		return
-	if absf(side_dir) > 0.1:
-		_dodge_side = -1.0 if side_dir < 0.0 else 1.0
+	if dir.length() > 0.1:
+		_dodge_dir = dir.normalized()
+		if absf(_dodge_dir.x) > 0.1:
+			_last_dodge_side = -1.0 if _dodge_dir.x < 0.0 else 1.0
 	else:
-		_dodge_side = -_last_dodge_side
-	_last_dodge_side = _dodge_side
+		_last_dodge_side = -_last_dodge_side
+		_dodge_dir = Vector2(_last_dodge_side, 0.0)
+	_dodge_state = _dodge_state_for_dir(_dodge_dir)
 	_is_crouching = false
 	_dodge_timer = dodge_duration
+
+
+func _dodge_state_for_dir(dir: Vector2) -> StringName:
+	var deg: float = rad_to_deg(atan2(dir.x, dir.y))
+	if absf(deg) <= 22.5:
+		return &"Dodge_Forward"
+	elif deg > 22.5 and deg <= 67.5:
+		return &"Dodge_ForwardRight"
+	elif deg > 67.5 and deg <= 112.5:
+		return &"Dodge_Right"
+	elif deg > 112.5 and deg <= 157.5:
+		return &"Dodge_BackwardRight"
+	elif absf(deg) > 157.5:
+		return &"Dodge_Backward"
+	elif deg >= -157.5 and deg < -112.5:
+		return &"Dodge_BackwardLeft"
+	elif deg >= -112.5 and deg < -67.5:
+		return &"Dodge_Left"
+	else:
+		return &"Dodge_ForwardLeft"
 
 
 func is_dodging() -> bool:
@@ -177,7 +208,8 @@ func _physics_process(delta: float) -> void:
 		var accel_in: float = smoothstep(0.0, 0.20, dodge_u)
 		var brake_out: float = 1.0 - smoothstep(0.66, 1.0, dodge_u)
 		var dodge_mult: float = 0.20 + 0.80 * accel_in * brake_out
-		var dodge_vel: Vector3 = right_dir * (_dodge_side * dodge_speed * dodge_mult)
+		var dodge_vec: Vector3 = (right_dir * _dodge_dir.x) + (forward_dir * _dodge_dir.y)
+		var dodge_vel: Vector3 = dodge_vec.normalized() * (dodge_speed * dodge_mult)
 		velocity.x = dodge_vel.x
 		velocity.z = dodge_vel.z
 	elif is_moving:
@@ -226,7 +258,7 @@ func _physics_process(delta: float) -> void:
 		var current_node: StringName = _playback.get_current_node()
 		var target_state: StringName
 		if dodging:
-			target_state = &"Dodge_Left" if _dodge_side < 0.0 else &"Dodge_Right"
+			target_state = _dodge_state
 		elif is_running:
 			target_state = &"Run"
 		elif is_moving and _is_crouching:
@@ -242,7 +274,10 @@ func _physics_process(delta: float) -> void:
 				target_state = &"Crouch_Down"
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
-		elif current_node in [&"Crouch_Up", &"Dodge_Left", &"Dodge_Right"]:
+		elif current_node in [
+			&"Crouch_Up", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
+			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
+		]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
 		elif is_turning:
 			target_state = &"Turn"
