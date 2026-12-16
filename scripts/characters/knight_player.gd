@@ -16,6 +16,8 @@ extends CharacterBody3D
 @export var dodge_speed: float = 5.60
 @export var dodge_duration: float = 0.78
 @export var dodge_cooldown: float = 0.14
+@export var draw_duration: float = 0.867
+@export var draw_grab_time: float = 0.30
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
 @export var strafe_speed_scale: float = 0.68
@@ -35,6 +37,8 @@ const CROUCH_CAPSULE_HEIGHT: float = 1.30
 @onready var anim_tree: AnimationTree = $AnimationTree
 @onready var camera_pivot: ThirdPersonCamera = $CameraPivot
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
+@onready var belt_mace: MeshInstance3D = get_node_or_null("Knight/ARM_Knight/Skeleton3D/SM_Mace")
+@onready var held_mace: Node3D = get_node_or_null("Knight/ARM_Knight/Skeleton3D/RightHandSocket/HeldMace")
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _playback: AnimationNodeStateMachinePlayback
@@ -44,6 +48,8 @@ var _turn_target: float = 0.0
 var _turn_hold_timer: float = 0.0
 var _prev_cam_yaw: float = 0.0
 var _is_crouching: bool = false
+var _mace_equipped: bool = false
+var _draw_timer: float = 0.0
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
@@ -62,6 +68,7 @@ func _ready() -> void:
 		_playback.start(&"Idle")
 	if camera_pivot:
 		_prev_cam_yaw = camera_pivot.yaw
+	_sync_mace_visibility(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -70,6 +77,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
 		trigger_dodge_dir(dodge_axis)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0:
+		toggle_mace()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("crouch") and _dodge_timer <= 0.0:
 		_is_crouching = not _is_crouching
@@ -119,6 +129,42 @@ func _dodge_state_for_dir(dir: Vector2) -> StringName:
 
 func is_dodging() -> bool:
 	return _dodge_timer > 0.0
+
+
+func trigger_draw_mace() -> void:
+	## Plays Draw_Mace, swaps mace from belt chain to right hand, and enters Idle_Mace_Combat.
+	if _mace_equipped or _draw_timer > 0.0 or _dodge_timer > 0.0:
+		return
+	_is_crouching = false
+	_draw_timer = draw_duration
+
+
+func sheathe_mace() -> void:
+	_draw_timer = 0.0
+	_mace_equipped = false
+	_sync_mace_visibility(false)
+
+
+func toggle_mace() -> void:
+	if _mace_equipped or _draw_timer > 0.0:
+		sheathe_mace()
+	else:
+		trigger_draw_mace()
+
+
+func is_mace_equipped() -> bool:
+	return _mace_equipped
+
+
+func is_drawing_mace() -> bool:
+	return _draw_timer > 0.0
+
+
+func _sync_mace_visibility(in_hand: bool) -> void:
+	if belt_mace:
+		belt_mace.visible = not in_hand
+	if held_mace:
+		held_mace.visible = in_hand
 
 
 func set_crouching(enabled: bool) -> void:
@@ -175,19 +221,26 @@ func _physics_process(delta: float) -> void:
 			_dodge_cooldown_timer = dodge_cooldown
 	var dodging: bool = _dodge_timer > 0.0
 
+	if _draw_timer > 0.0:
+		_draw_timer = maxf(0.0, _draw_timer - delta)
+		if (draw_duration - _draw_timer) >= draw_grab_time and not _mace_equipped:
+			_mace_equipped = true
+			_sync_mace_visibility(true)
+	var drawing: bool = _draw_timer > 0.0
+
 	var input_dir: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 		"move_left", "move_right", "move_backward", "move_forward"
 	)
 	var wants_sprint: bool = _simulated_sprint if _use_simulated_input else Input.is_action_pressed("sprint")
 
-	var is_moving: bool = (not dodging) and input_dir.length() > 0.05
+	var is_moving: bool = (not dodging) and (not drawing) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	if is_running:
 		_is_crouching = false
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not dodging and not is_moving and camera_pivot:
+	if not dodging and not drawing and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -259,6 +312,8 @@ func _physics_process(delta: float) -> void:
 		var target_state: StringName
 		if dodging:
 			target_state = _dodge_state
+		elif drawing:
+			target_state = &"Draw_Mace"
 		elif is_running:
 			target_state = &"Run"
 		elif is_moving and _is_crouching:
@@ -275,14 +330,14 @@ func _physics_process(delta: float) -> void:
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
 		elif current_node in [
-			&"Crouch_Up", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
+			&"Crouch_Up", &"Draw_Mace", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
 		]:
-			target_state = _last_anim_target  # Wait for AtEnd -> Idle auto-advance
+			target_state = _last_anim_target  # Wait for AtEnd -> Idle / Idle_Mace_Combat auto-advance
 		elif is_turning:
 			target_state = &"Turn"
 		else:
-			target_state = &"Idle"
+			target_state = &"Idle_Mace_Combat" if _mace_equipped else &"Idle"
 		if target_state != _last_anim_target:
 			_playback.travel(target_state)
 			_last_anim_target = target_state

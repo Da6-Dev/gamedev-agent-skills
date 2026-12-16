@@ -19,6 +19,7 @@ func _process(_delta: float) -> void:
 	var state: StringName = _player.get_current_anim_state()
 	var blend: Vector2 = _player.get_blend_position()
 	var spd: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	status_label.text = "Estado: %s  |  Blend: (%.2f, %.2f)  |  Velocidade: %.2f m/s" % [
-		String(state), blend.x, blend.y, spd
+	var weapon_str: String = "Sacando..." if _player.is_drawing_mace() else ("Na mão" if _player.is_mace_equipped() else "No cinto")
+	status_label.text = "Estado: %s  |  Blend: (%.2f, %.2f)  |  Velocidade: %.2f m/s  |  Clava: %s" % [
+		String(state), blend.x, blend.y, spd, weapon_str
 	]

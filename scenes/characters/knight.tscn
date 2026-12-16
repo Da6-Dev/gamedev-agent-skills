@@ -1,15 +1,19 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/characters/knight/knight.glb" id="1_knight_glb"]
 [ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="2_knight_mat"]
 [ext_resource type="Material" path="res://assets/weapons/mace/materials/mace_material.tres" id="3_mace_mat"]
+[ext_resource type="PackedScene" path="res://assets/weapons/mace/mace.glb" id="4_mace_glb"]
 
 [node name="Knight" instance=ExtResource("1_knight_glb")]
 
-[node name="SM_Knight" parent="ARM_Knight/Skeleton3D" index="0"]
+[node name="SM_BeltChain" parent="ARM_Knight/Skeleton3D" index="0"]
+surface_material_override/0 = ExtResource("3_mace_mat")
+
+[node name="SM_Knight" parent="ARM_Knight/Skeleton3D" index="1"]
 surface_material_override/0 = ExtResource("2_knight_mat")
 
-[node name="SM_Mace" parent="ARM_Knight/Skeleton3D" index="1"]
+[node name="SM_Mace" parent="ARM_Knight/Skeleton3D" index="2"]
 surface_material_override/0 = ExtResource("3_mace_mat")
 
 [node name="MaceSpring" type="SpringBoneSimulator3D" parent="ARM_Knight/Skeleton3D"]
@@ -54,6 +58,17 @@ bone_name = "LeftLowerLeg"
 radius = 0.090
 height = 0.42
 position_offset = Vector3(0, 0.18, 0)
+
+[node name="RightHandSocket" type="BoneAttachment3D" parent="ARM_Knight/Skeleton3D"]
+bone_name = "WeaponSocket_R"
+bone_idx = 40
+
+[node name="HeldMace" parent="ARM_Knight/Skeleton3D/RightHandSocket" instance=ExtResource("4_mace_glb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.17, 0)
+visible = false
+
+[node name="SM_Mace" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace" index="0"]
+surface_material_override/0 = ExtResource("3_mace_mat")
 
 [node name="AnimationPlayer" parent="." index="1"]
 autoplay = &"Idle"
