@@ -43,9 +43,9 @@ extends CharacterBody3D
 @export var air_acceleration: float = 8.5
 @export var air_speed_factor: float = 0.90
 @export var heavy_land_speed: float = 7.60
-@export var jump_start_duration: float = 0.32
-@export var land_light_duration: float = 0.34
-@export var land_heavy_duration: float = 0.64
+@export var jump_start_duration: float = 0.34
+@export var land_light_duration: float = 0.42
+@export var land_heavy_duration: float = 0.72
 
 const STAND_CAMERA_HEIGHT: float = 1.48
 const CROUCH_CAMERA_HEIGHT: float = 1.08
@@ -149,6 +149,7 @@ var _hit_duration: float = 0.600
 var _hit_knockback_vel: Vector3 = Vector3.ZERO
 var _hit_restart_requested: bool = false
 var _coyote_timer: float = 0.0
+var _coyote_run_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _was_on_floor: bool = true
 var _air_time: float = 0.0
@@ -328,8 +329,9 @@ func is_hit_reacting() -> bool:
 
 
 func trigger_jump() -> void:
-	## Buffers a vertical jump (consumed cleanly on floor or within coyote_time).
-	_jump_buffer_timer = jump_buffer_time
+	## Dark Souls jump: only triggers while sprinting forward (or within brief run coyote window).
+	if _is_running_now or _coyote_run_timer > 0.0:
+		_jump_buffer_timer = jump_buffer_time
 
 
 func release_jump() -> void:
@@ -478,6 +480,7 @@ func _physics_process(delta: float) -> void:
 		_coyote_timer = coyote_time
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		_coyote_run_timer = maxf(0.0, _coyote_run_timer - delta)
 		_air_time += delta
 		if velocity.y < 0.0:
 			_max_fall_speed = maxf(_max_fall_speed, -velocity.y)
@@ -556,8 +559,9 @@ func _physics_process(delta: float) -> void:
 				_start_attack_step(replay_step)
 	var attacking: bool = _attack_step > 0
 
-	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not hitting and not dodging and (not attacking or _can_dodge_during_attack()) and (not _is_crouching or _can_stand_up()):
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and (_is_running_now or _coyote_run_timer > 0.0) and not hitting and not dodging and (not attacking or _can_dodge_during_attack()) and (not _is_crouching or _can_stand_up()):
 		_coyote_timer = 0.0
+		_coyote_run_timer = 0.0
 		_jump_buffer_timer = 0.0
 		_is_crouching = false
 		_clear_attack_state()
@@ -584,6 +588,8 @@ func _physics_process(delta: float) -> void:
 	var is_moving: bool = on_ground and (not hitting) and (not dodging) and (not drawing) and (not sheathing) and (not attacking) and (not land_locked) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	_is_running_now = is_running
+	if on_ground:
+		_coyote_run_timer = coyote_time if is_running else 0.0
 	if is_running and _can_stand_up():
 		_is_crouching = false
 
@@ -646,8 +652,9 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 1.5 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 1.5 * delta)
 	elif land_locked:
-		velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * 1.4 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * 1.4 * delta)
+		var land_brake: float = ground_deceleration * (1.4 if _land_heavy else 0.55)
+		velocity.x = move_toward(velocity.x, 0.0, land_brake * delta)
+		velocity.z = move_toward(velocity.z, 0.0, land_brake * delta)
 	elif is_moving:
 		var target_speed: float
 		if is_running:
@@ -675,7 +682,7 @@ func _physics_process(delta: float) -> void:
 		if _air_time >= 0.14 and not hitting and not dodging:
 			_land_heavy = _max_fall_speed >= heavy_land_speed
 			_land_timer = land_heavy_duration if _land_heavy else land_light_duration
-			_land_move_lock_timer = 0.34 if _land_heavy else 0.06
+			_land_move_lock_timer = 0.36 if _land_heavy else 0.22
 		_air_time = 0.0
 		_max_fall_speed = 0.0
 		_jump_start_timer = 0.0
@@ -721,7 +728,7 @@ func _physics_process(delta: float) -> void:
 			if _jump_start_timer > 0.0 or velocity.y > 1.2:
 				target_state = &"Mace_Jump_Start" if _mace_equipped else &"Jump_Start"
 			else:
-				target_state = &"Mace_Fall_Loop" if _mace_equipped else &"Fall_Loop"
+				target_state = &"Mace_Fall" if _mace_equipped else &"Fall"
 		elif _land_timer > 0.0 and (_land_move_lock_timer > 0.0 or (not is_moving and not attacking and not drawing and not sheathing)):
 			if _land_heavy:
 				target_state = &"Mace_Land_Heavy" if _mace_equipped else &"Land_Heavy"
