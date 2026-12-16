@@ -257,7 +257,6 @@ shape = SubResource("BoxShape3D_low_arch")
 
 [node name="LocomotionHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud_gd")
-player_path = NodePath("../KnightPlayer")
 
 [node name="Panel" type="PanelContainer" parent="LocomotionHUD"]
 offset_left = 16.0

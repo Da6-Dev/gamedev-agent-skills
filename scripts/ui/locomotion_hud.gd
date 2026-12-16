@@ -1,25 +1,31 @@
+class_name LocomotionHUD
 extends CanvasLayer
-## Minimal test HUD displaying controls and live directional locomotion blend state.
-
-@export var player_path: NodePath
+## Decoupled test HUD displaying controls and live directional locomotion state via EventBus.
 
 @onready var status_label: Label = $Panel/Margin/VBox/StatusLabel
 
-var _player: KnightPlayer
+var _event_bus: GameEventBus
 
 
 func _ready() -> void:
-	if not player_path.is_empty():
-		_player = get_node_or_null(player_path) as KnightPlayer
+	_event_bus = get_node_or_null("/root/EventBus") as GameEventBus
+	if _event_bus:
+		_event_bus.player_state_updated.connect(_on_player_state_updated)
 
 
-func _process(_delta: float) -> void:
-	if not _player or not status_label:
+func _exit_tree() -> void:
+	if _event_bus and _event_bus.player_state_updated.is_connected(_on_player_state_updated):
+		_event_bus.player_state_updated.disconnect(_on_player_state_updated)
+
+
+func _on_player_state_updated(
+	anim_state: StringName,
+	blend_pos: Vector2,
+	horizontal_speed: float,
+	weapon_status: String
+) -> void:
+	if not status_label:
 		return
-	var state: StringName = _player.get_current_anim_state()
-	var blend: Vector2 = _player.get_blend_position()
-	var spd: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	var weapon_str: String = "Guardando..." if _player.is_sheathing_mace() else ("Sacando..." if _player.is_drawing_mace() else ("Na mão" if _player.is_mace_equipped() else "No cinto"))
 	status_label.text = "Estado: %s  |  Blend: (%.2f, %.2f)  |  Velocidade: %.2f m/s  |  Clava: %s" % [
-		String(state), blend.x, blend.y, spd, weapon_str
+		String(anim_state), blend_pos.x, blend_pos.y, horizontal_speed, weapon_status
 	]

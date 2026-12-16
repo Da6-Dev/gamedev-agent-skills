@@ -15,6 +15,8 @@ func _init(p_tree: SceneTree) -> void:
 func run_all() -> void:
 	var tests: Array[String] = [
 		"test_all_project_scenes_and_resources_load",
+		"test_post_import_glb_loops_and_materials",
+		"test_event_bus_and_decoupled_hud",
 		"test_idle_walk_run_and_directional_speeds",
 		"test_crouch_toggle_and_sprint_standup",
 		"test_sprint_only_jump_and_landing",
@@ -65,6 +67,59 @@ func test_all_project_scenes_and_resources_load() -> bool:
 	for p: String in paths:
 		var res: Resource = load(p)
 		assert_not_null(res, "resource loads: " + p)
+	return true
+
+
+func test_post_import_glb_loops_and_materials() -> bool:
+	var knight_scene: PackedScene = load("res://assets/characters/knight/knight.glb") as PackedScene
+	assert_not_null(knight_scene, "knight.glb loads after post-import")
+	var knight_inst: Node = knight_scene.instantiate()
+	var anim_player: AnimationPlayer = knight_inst.get_node("AnimationPlayer") as AnimationPlayer
+	assert_not_null(anim_player, "knight.glb has AnimationPlayer")
+	assert_eq(anim_player.get_animation(&"Idle").loop_mode, Animation.LOOP_LINEAR, "Idle loops linearly")
+	assert_eq(anim_player.get_animation(&"Fall").loop_mode, Animation.LOOP_LINEAR, "Fall loops linearly")
+	assert_eq(anim_player.get_animation(&"Walk_Forward").loop_mode, Animation.LOOP_LINEAR, "Walk_Forward loops linearly")
+	assert_eq(anim_player.get_animation(&"Run_Forward").loop_mode, Animation.LOOP_LINEAR, "Run_Forward loops linearly")
+	assert_eq(anim_player.get_animation(&"Mace_Run_Attack").loop_mode, Animation.LOOP_NONE, "Mace_Run_Attack is one-shot")
+	assert_eq(anim_player.get_animation(&"Dodge_Right").loop_mode, Animation.LOOP_NONE, "Dodge_Right is one-shot")
+	assert_eq(anim_player.get_animation(&"Draw_Mace").loop_mode, Animation.LOOP_NONE, "Draw_Mace is one-shot")
+
+	var sm_knight: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_Knight") as MeshInstance3D
+	var expected_knight_mat: Material = load("res://assets/characters/knight/materials/knight_material.tres") as Material
+	assert_eq(sm_knight.mesh.surface_get_material(0), expected_knight_mat, "SM_Knight uses external knight_material.tres")
+	knight_inst.free()
+	return true
+
+
+func test_event_bus_and_decoupled_hud() -> bool:
+	var bus: GameEventBus = _tree.root.get_node_or_null("EventBus") as GameEventBus
+	assert_not_null(bus, "EventBus autoload registered at /root/EventBus")
+
+	var spawned_players: Array[KnightPlayer] = []
+	var equip_events: Array[bool] = []
+	bus.player_spawned.connect(func(p: KnightPlayer) -> void: spawned_players.append(p))
+	bus.player_mace_equipped_changed.connect(func(eq: bool) -> void: equip_events.append(eq))
+
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+
+	assert_eq(spawned_players.size(), 1, "EventBus emitted player_spawned")
+	assert_not_null(hud, "LocomotionHUD present in arena")
+
+	player.set_simulated_input(Vector2(0.0, 1.0), true)
+	await _step_seconds(0.35)
+	assert_true(hud.status_label.text.contains("Run"), "HUD updates to Run purely via EventBus")
+
+	player.trigger_draw_mace()
+	await _step_seconds(0.45)
+	assert_eq(equip_events, [true], "EventBus emitted player_mace_equipped_changed(true)")
+	assert_true(hud.status_label.text.contains("Sacando..."), "HUD shows Sacando... mid-draw via EventBus")
+	await _step_seconds(0.50)
+	assert_true(hud.status_label.text.contains("Na mão"), "HUD reflects Na mão after draw via EventBus")
+
+	await _cleanup_arena(arena)
 	return true
 
 

@@ -30,18 +30,23 @@ var _prev_cam_yaw: float = 0.0
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
+var _event_bus: GameEventBus
 
 
 func _ready() -> void:
 	if not config:
 		config = KnightStatsConfig.create_default()
 
+	_event_bus = get_node_or_null("/root/EventBus") as GameEventBus
 	_resolve_fallback_nodes()
 	_setup_components()
 	_connect_component_signals()
 
 	if camera_pivot:
 		_prev_cam_yaw = camera_pivot.yaw
+	if _event_bus:
+		_event_bus.player_spawned.emit(self)
+		_emit_bus_state()
 
 
 func _resolve_fallback_nodes() -> void:
@@ -358,6 +363,7 @@ func _physics_process(delta: float) -> void:
 	)
 	if consumed_restart:
 		combat.clear_hit_restart_request()
+	_emit_bus_state()
 
 
 func _read_move_input() -> Vector2:
@@ -381,6 +387,20 @@ func _can_execute_dodge_now() -> bool:
 	)
 
 
+func _emit_bus_state() -> void:
+	if not _event_bus:
+		return
+	var weapon_str: String = "Guardando..." if is_sheathing_mace() else (
+		"Sacando..." if is_drawing_mace() else ("Na mão" if is_mace_equipped() else "No cinto")
+	)
+	_event_bus.player_state_updated.emit(
+		get_current_anim_state(),
+		get_blend_position(),
+		Vector2(velocity.x, velocity.z).length(),
+		weapon_str
+	)
+
+
 func _on_dodge_started(state_name: StringName, direction: Vector2) -> void:
 	locomotion.clear_jump_buffer()
 	locomotion.clear_landing()
@@ -388,28 +408,42 @@ func _on_dodge_started(state_name: StringName, direction: Vector2) -> void:
 	weapon.interrupt_for_dodge()
 	locomotion.set_crouching(false)
 	dodge_started.emit(state_name, direction)
+	if _event_bus:
+		_event_bus.player_dodge_started.emit(state_name, direction)
 
 
 func _on_weapon_equipped_changed(equipped: bool) -> void:
 	mace_equipped_changed.emit(equipped)
+	if _event_bus:
+		_event_bus.player_mace_equipped_changed.emit(equipped)
 
 
 func _on_combat_attack_started(step_id: int) -> void:
 	locomotion.set_crouching(false)
 	attack_started.emit(step_id)
+	if _event_bus:
+		_event_bus.player_attack_started.emit(step_id)
 
 
 func _on_combat_hit_react_started(armed: bool) -> void:
 	hit_reacted.emit(armed)
+	if _event_bus:
+		_event_bus.player_hit_reacted.emit(armed)
 
 
 func _on_locomotion_jumped() -> void:
 	jumped.emit()
+	if _event_bus:
+		_event_bus.player_jumped.emit()
 
 
 func _on_locomotion_landed(heavy: bool) -> void:
 	landed.emit(heavy)
+	if _event_bus:
+		_event_bus.player_landed.emit(heavy)
 
 
 func _on_locomotion_crouch_changed(crouching: bool) -> void:
 	crouch_changed.emit(crouching)
+	if _event_bus:
+		_event_bus.player_crouch_changed.emit(crouching)
