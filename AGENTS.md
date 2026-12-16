@@ -16,7 +16,7 @@ Este arquivo define o **protocolo padrão** que o agente deve seguir em projetos
 ### FASE 1 — Consulta Obrigatória às Skills Relevantes
 Nunca escreva código, monte cena ou modele algo antes de ler o `SKILL.md` das skills relevantes disponíveis em `.agents/skills/`:
 - **Arquitetura & Gameplay:** `player-controller`, `camera-system`, `input-handling`, `physics-system`, `state-machine`, `component-system`, `scene-organization`, `animation-system`, `ai-navigation`, `inventory-system`, `dialogue-system`, `save-load`, `audio-system`, `hud-system`, `godot-ui`, `gdscript-patterns`.
-- **Arte 3D & Animação (Blender):** `character-artist`, `prop-artist`, `hard-surface`, `environment-artist`, `rigging`, `animation`, `uv-workflow`, `materials`, `lighting`, `godot-export`, `unity-export`, `unreal-export`, `qa-review` + a skill de estilo escolhida para o projeto.
+- **Arte 3D & Animação (Blender):** `character-artist`, `prop-artist`, `hard-surface`, `environment-artist`, `rigging`, `animation`, `uv-workflow`, `materials`, `lighting`, `godot-export`, `export-pipeline`, `qa-review` + a skill de estilo escolhida para o projeto.
 - **Debug, Testes e Otimização:** `godot-debugging`, `godot-testing`, `godot-optimization`.
 
 ### FASE 2 — Consulta à Documentação Oficial

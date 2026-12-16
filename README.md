@@ -1,6 +1,6 @@
 # gamedev-agent-skills
 
-Coleção completa e agnóstica de **244 skills** para desenvolvimento de jogos (Godot, Blender, Unity, Unreal, modelagem 3D, rigging, animação, shaders, direção de arte, gameplay, testes e engenharia de prompts) junto de um protocolo genérico [`AGENTS.md`](AGENTS.md).
+Coleção enxuta de **155 skills** focadas em desenvolvimento de jogos 3D com **Godot 4 (GDScript)** e **Blender** (modelagem 3D, rigging, animação, shaders, direção de arte, gameplay, testes e engenharia de prompts) junto de um protocolo genérico [`AGENTS.md`](AGENTS.md).
 
 Sem configurações, temas, assets ou regras acopladas a nenhum jogo específico — pronto para ser usado como base em qualquer novo projeto.
 
@@ -11,7 +11,7 @@ Sem configurações, temas, assets ou regras acopladas a nenhum jogo específico
 ├── AGENTS.md                 # Protocolo genérico de 8 fases (planejamento, skills, inspeção visual e testes)
 ├── README.md
 └── .agents/
-    └── skills/               # 244 skills organizadas por domínio (Godot, Blender, Gamedev, etc.)
+    └── skills/               # 155 skills organizadas por domínio (Godot 3D, GDScript, Blender, Direção de Arte)
         ├── melhorar-prompt/  # Skill para transformar pedidos curtos em prompts estruturados
         ├── player-controller/
         ├── rigging/
