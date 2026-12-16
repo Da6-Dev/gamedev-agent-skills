@@ -197,7 +197,7 @@ layout_mode = 2
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2
-text = "WASD: Andar  |  Shift+W: Correr  |  C/Ctrl: Agachar  |  Espaço+WASD: Desvio  |  R/1: Clava  |  Esq/J: Combo"
+text = "WASD: Andar  |  Shift+W: Correr  |  C: Agachar  |  Espaço: Desvio  |  R: Clava  |  Esq/J: Leve  |  Dir/K: Pesado"
 
 [node name="StatusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 layout_mode = 2

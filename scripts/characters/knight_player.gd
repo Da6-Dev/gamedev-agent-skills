@@ -67,6 +67,16 @@ const ATTACK_DATA: Dictionary = {
 		"lunge_end": 0.60,
 		"lunge_speed": 3.55,
 	},
+	4: {
+		"state": &"Mace_Heavy_Attack",
+		"duration": 1.400,
+		"combo_at": 1.01,
+		"move_cancel": 0.84,
+		"dodge_cancel": 0.72,
+		"lunge_start": 0.36,
+		"lunge_end": 0.58,
+		"lunge_speed": 4.25,
+	},
 }
 
 @onready var anim_tree: AnimationTree = $AnimationTree
@@ -88,8 +98,7 @@ var _draw_timer: float = 0.0
 var _sheathe_timer: float = 0.0
 var _attack_step: int = 0
 var _attack_elapsed: float = 0.0
-var _attack_combo_queued: bool = false
-var _queued_attack: bool = false
+var _queued_attack_step: int = 0
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
@@ -125,6 +134,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
 		trigger_attack()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("heavy_attack"):
+		trigger_heavy_attack()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_weapon") and _dodge_timer <= 0.0 and _attack_step == 0 and _sheathe_timer <= 0.0:
 		toggle_mace()
@@ -235,9 +247,23 @@ func trigger_attack() -> void:
 		var atk: Dictionary = ATTACK_DATA[_attack_step]
 		var u: float = _attack_elapsed / maxf(float(atk["duration"]), 0.001)
 		if _attack_step < 3 and u >= 0.10:
-			_attack_combo_queued = true
-		elif _attack_step == 3 and u >= 0.68:
-			_queued_attack = true
+			_queued_attack_step = _attack_step + 1
+		elif _attack_step >= 3 and u >= 0.68:
+			_queued_attack_step = 1
+
+
+func trigger_heavy_attack() -> void:
+	## Triggers or queues the long-windup Heavy Mace Attack while the mace is held in hand.
+	if _dodge_timer > 0.0 or _draw_timer > 0.0 or _sheathe_timer > 0.0 or not _mace_equipped:
+		return
+	_is_crouching = false
+	if _attack_step == 0:
+		_start_attack_step(4)
+	else:
+		var atk: Dictionary = ATTACK_DATA[_attack_step]
+		var u: float = _attack_elapsed / maxf(float(atk["duration"]), 0.001)
+		if (_attack_step < 3 and u >= 0.10) or (_attack_step >= 3 and u >= 0.68):
+			_queued_attack_step = 4
 
 
 func is_attacking() -> bool:
@@ -249,17 +275,16 @@ func get_attack_step() -> int:
 
 
 func _start_attack_step(step_num: int) -> void:
-	_attack_step = clampi(step_num, 1, 3)
+	_attack_step = clampi(step_num, 1, 4)
 	_attack_elapsed = 0.0
-	_attack_combo_queued = false
+	_queued_attack_step = 0
 	_is_crouching = false
 
 
 func _clear_attack_state() -> void:
 	_attack_step = 0
 	_attack_elapsed = 0.0
-	_attack_combo_queued = false
-	_queued_attack = false
+	_queued_attack_step = 0
 
 
 func _can_dodge_during_attack() -> bool:
@@ -354,15 +379,15 @@ func _physics_process(delta: float) -> void:
 		var cur_atk: Dictionary = ATTACK_DATA[_attack_step]
 		var atk_dur: float = float(cur_atk["duration"])
 		var atk_u: float = _attack_elapsed / maxf(atk_dur, 0.001)
-		if _attack_combo_queued and _attack_step < 3 and atk_u >= float(cur_atk["combo_at"]):
-			_start_attack_step(_attack_step + 1)
+		if _queued_attack_step > 0 and _attack_step < 3 and atk_u >= float(cur_atk["combo_at"]):
+			_start_attack_step(_queued_attack_step)
 		elif atk_u >= float(cur_atk["move_cancel"]) and input_dir.length() > 0.15:
 			_clear_attack_state()
 		elif _attack_elapsed >= atk_dur or (atk_u >= 0.85 and _playback and _playback.get_current_node() == &"Idle_Mace_Combat"):
-			var replay_first: bool = _queued_attack
+			var replay_step: int = _queued_attack_step
 			_clear_attack_state()
-			if replay_first:
-				_start_attack_step(1)
+			if replay_step > 0:
+				_start_attack_step(replay_step)
 	var attacking: bool = _attack_step > 0
 
 	var is_moving: bool = (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
