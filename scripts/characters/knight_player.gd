@@ -20,6 +20,10 @@ extends CharacterBody3D
 @export var draw_grab_time: float = 0.30
 @export var sheathe_duration: float = 0.800
 @export var sheathe_release_time: float = 0.48
+@export var hit_react_duration: float = 0.600
+@export var mace_hit_react_duration: float = 0.667
+@export var hit_knockback_speed: float = 2.85
+@export var hit_knockback_duration: float = 0.24
 @export var diagonal_run_speed_scale: float = 0.92
 @export var backward_speed_scale: float = 0.80
 @export var strafe_speed_scale: float = 0.68
@@ -128,6 +132,10 @@ var _dodge_cooldown_timer: float = 0.0
 var _dodge_dir: Vector2 = Vector2.RIGHT
 var _dodge_state: StringName = &"Dodge_Right"
 var _last_dodge_side: float = -1.0
+var _hit_timer: float = 0.0
+var _hit_duration: float = 0.600
+var _hit_knockback_vel: Vector3 = Vector3.ZERO
+var _hit_restart_requested: bool = false
 var _simulated_input: Vector2 = Vector2.ZERO
 var _simulated_sprint: bool = false
 var _use_simulated_input: bool = false
@@ -144,7 +152,12 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("dodge") and _can_dodge_during_attack():
+	if event.is_action_pressed("take_damage"):
+		trigger_hit_react()
+		get_viewport().set_input_as_handled()
+	elif _hit_timer > 0.0:
+		return
+	elif event.is_action_pressed("dodge") and _can_dodge_during_attack():
 		var dodge_axis: Vector2 = _simulated_input if _use_simulated_input else Input.get_vector(
 			"move_left", "move_right", "move_backward", "move_forward"
 		)
@@ -257,6 +270,30 @@ func is_drawing_mace() -> bool:
 
 func is_sheathing_mace() -> bool:
 	return _sheathe_timer > 0.0
+
+
+func trigger_hit_react(knockback_dir: Vector3 = Vector3.ZERO) -> void:
+	## Plays Hit_React (unarmed) or Mace_Hit_React (holding mace), interrupting active actions cleanly.
+	_clear_attack_state()
+	_dodge_timer = 0.0
+	_post_dodge_window = 0.0
+	_draw_timer = 0.0
+	_sheathe_timer = 0.0
+	_is_crouching = false
+	_turn_hold_timer = 0.0
+	_sync_mace_visibility(_mace_equipped)
+	_hit_duration = mace_hit_react_duration if _mace_equipped else hit_react_duration
+	_hit_timer = _hit_duration
+	var push_dir: Vector3 = knockback_dir
+	push_dir.y = 0.0
+	if push_dir.length_squared() < 0.001:
+		push_dir = transform.basis.z
+	_hit_knockback_vel = push_dir.normalized() * hit_knockback_speed
+	_hit_restart_requested = true
+
+
+func is_hit_reacting() -> bool:
+	return _hit_timer > 0.0
 
 
 func trigger_attack() -> void:
@@ -387,6 +424,11 @@ func _physics_process(delta: float) -> void:
 	# 3. Handle dodge timers & read 2D strafe input / sprint button
 	if _dodge_cooldown_timer > 0.0:
 		_dodge_cooldown_timer = maxf(0.0, _dodge_cooldown_timer - delta)
+	if _hit_timer > 0.0:
+		_hit_timer = maxf(0.0, _hit_timer - delta)
+		if _hit_timer == 0.0:
+			_hit_knockback_vel = Vector3.ZERO
+	var hitting: bool = _hit_timer > 0.0
 	if _post_dodge_window > 0.0:
 		_post_dodge_window = maxf(0.0, _post_dodge_window - delta)
 	if _dodge_timer > 0.0:
@@ -434,7 +476,7 @@ func _physics_process(delta: float) -> void:
 				_start_attack_step(replay_step)
 	var attacking: bool = _attack_step > 0
 
-	var is_moving: bool = (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
+	var is_moving: bool = (not hitting) and (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
 	_is_running_now = is_running
 	if is_running:
@@ -442,7 +484,7 @@ func _physics_process(delta: float) -> void:
 
 	# Detect turn-in-place when standing still (both upright and crouched) and rotating camera left/right
 	var is_turning: bool = false
-	if not dodging and not drawing and not sheathing and not attacking and not is_moving and camera_pivot:
+	if not hitting and not dodging and not drawing and not sheathing and not attacking and not is_moving and camera_pivot:
 		var active_turn: float = yaw_diff + cam_yaw_rate * 0.08
 		if absf(yaw_diff) > deg_to_rad(turn_threshold_deg) or absf(cam_yaw_rate) > turn_rate_threshold:
 			_turn_hold_timer = turn_hold_duration
@@ -458,7 +500,17 @@ func _physics_process(delta: float) -> void:
 	var right_dir: Vector3 = transform.basis.x
 	var move_vec: Vector3 = (right_dir * input_dir.x) + (forward_dir * input_dir.y)
 
-	if dodging:
+	if hitting:
+		var hit_elapsed: float = _hit_duration - _hit_timer
+		if hit_elapsed <= hit_knockback_duration:
+			var kb_mult: float = 1.0 - smoothstep(0.0, hit_knockback_duration, hit_elapsed)
+			var kb_vel: Vector3 = _hit_knockback_vel * kb_mult
+			velocity.x = kb_vel.x
+			velocity.z = kb_vel.z
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * 1.3 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * 1.3 * delta)
+	elif dodging:
 		var dodge_u: float = 1.0 - (_dodge_timer / maxf(dodge_duration, 0.001))
 		var accel_in: float = smoothstep(0.0, 0.20, dodge_u)
 		var brake_out: float = 1.0 - smoothstep(0.66, 1.0, dodge_u)
@@ -526,7 +578,9 @@ func _physics_process(delta: float) -> void:
 	if _playback:
 		var current_node: StringName = _playback.get_current_node()
 		var target_state: StringName
-		if dodging:
+		if hitting:
+			target_state = &"Mace_Hit_React" if _mace_equipped else &"Hit_React"
+		elif dodging:
 			target_state = _dodge_state
 		elif attacking:
 			target_state = ATTACK_DATA[_attack_step]["state"] as StringName
@@ -550,7 +604,8 @@ func _physics_process(delta: float) -> void:
 		elif current_node in [&"Crouch_Down", &"Crouch_Idle", &"Crouch_Walk", &"Crouch_Turn"]:
 			target_state = &"Crouch_Up"
 		elif current_node in [
-			&"Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
+			&"Crouch_Up", &"Draw_Mace", &"Sheathe_Mace", &"Hit_React", &"Mace_Hit_React",
+			&"Dodge_Forward", &"Dodge_Backward", &"Dodge_Left", &"Dodge_Right",
 			&"Dodge_ForwardLeft", &"Dodge_ForwardRight", &"Dodge_BackwardLeft", &"Dodge_BackwardRight",
 		]:
 			target_state = _last_anim_target  # Wait for AtEnd -> Idle / Idle_Mace_Combat auto-advance
@@ -558,6 +613,11 @@ func _physics_process(delta: float) -> void:
 			target_state = &"Mace_Turn" if _mace_equipped else &"Turn"
 		else:
 			target_state = &"Idle_Mace_Combat" if _mace_equipped else &"Idle"
-		if target_state != _last_anim_target:
+		if _hit_restart_requested and hitting and target_state == _last_anim_target:
+			_playback.start(target_state)
+			_hit_restart_requested = false
+		elif target_state != _last_anim_target:
 			_playback.travel(target_state)
 			_last_anim_target = target_state
+			if hitting:
+				_hit_restart_requested = false
