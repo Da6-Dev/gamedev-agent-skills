@@ -77,6 +77,26 @@ const ATTACK_DATA: Dictionary = {
 		"lunge_end": 0.58,
 		"lunge_speed": 4.25,
 	},
+	5: {
+		"state": &"Mace_Run_Attack",
+		"duration": 0.867,
+		"combo_at": 0.60,
+		"move_cancel": 0.80,
+		"dodge_cancel": 0.58,
+		"lunge_start": 0.00,
+		"lunge_end": 0.52,
+		"lunge_speed": 4.65,
+	},
+	6: {
+		"state": &"Mace_Roll_Attack",
+		"duration": 0.800,
+		"combo_at": 0.58,
+		"move_cancel": 0.78,
+		"dodge_cancel": 0.56,
+		"lunge_start": 0.14,
+		"lunge_end": 0.46,
+		"lunge_speed": 3.85,
+	},
 }
 
 @onready var anim_tree: AnimationTree = $AnimationTree
@@ -99,6 +119,9 @@ var _sheathe_timer: float = 0.0
 var _attack_step: int = 0
 var _attack_elapsed: float = 0.0
 var _queued_attack_step: int = 0
+var _is_running_now: bool = false
+var _post_dodge_window: float = 0.0
+var _queued_roll_attack: bool = false
 var _last_anim_target: StringName = &"Idle"
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
@@ -237,18 +260,29 @@ func is_sheathing_mace() -> bool:
 
 
 func trigger_attack() -> void:
-	## Triggers or queues the 3-hit choreographic Mace combo only while the mace is equipped in hand.
-	if _dodge_timer > 0.0 or _draw_timer > 0.0 or _sheathe_timer > 0.0 or not _mace_equipped:
+	## Triggers Mace_Run_Attack (while sprinting), Mace_Roll_Attack (during/right after roll), or 3-hit light combo when mace is held.
+	if _draw_timer > 0.0 or _sheathe_timer > 0.0 or not _mace_equipped:
+		return
+	if _dodge_timer > 0.0:
+		_queued_roll_attack = true
 		return
 	_is_crouching = false
 	if _attack_step == 0:
-		_start_attack_step(1)
+		if _post_dodge_window > 0.0:
+			_post_dodge_window = 0.0
+			_start_attack_step(6)
+		elif _is_running_now:
+			_start_attack_step(5)
+		else:
+			_start_attack_step(1)
 	else:
 		var atk: Dictionary = ATTACK_DATA[_attack_step]
 		var u: float = _attack_elapsed / maxf(float(atk["duration"]), 0.001)
-		if _attack_step < 3 and u >= 0.10:
-			_queued_attack_step = _attack_step + 1
-		elif _attack_step >= 3 and u >= 0.68:
+		if (_attack_step == 1 or _attack_step == 5 or _attack_step == 6) and u >= 0.10:
+			_queued_attack_step = 2
+		elif _attack_step == 2 and u >= 0.10:
+			_queued_attack_step = 3
+		elif (_attack_step == 3 or _attack_step == 4) and u >= 0.68:
 			_queued_attack_step = 1
 
 
@@ -275,9 +309,11 @@ func get_attack_step() -> int:
 
 
 func _start_attack_step(step_num: int) -> void:
-	_attack_step = clampi(step_num, 1, 4)
+	_attack_step = clampi(step_num, 1, 6)
 	_attack_elapsed = 0.0
 	_queued_attack_step = 0
+	_queued_roll_attack = false
+	_post_dodge_window = 0.0
 	_is_crouching = false
 
 
@@ -285,6 +321,7 @@ func _clear_attack_state() -> void:
 	_attack_step = 0
 	_attack_elapsed = 0.0
 	_queued_attack_step = 0
+	_queued_roll_attack = false
 
 
 func _can_dodge_during_attack() -> bool:
@@ -350,10 +387,17 @@ func _physics_process(delta: float) -> void:
 	# 3. Handle dodge timers & read 2D strafe input / sprint button
 	if _dodge_cooldown_timer > 0.0:
 		_dodge_cooldown_timer = maxf(0.0, _dodge_cooldown_timer - delta)
+	if _post_dodge_window > 0.0:
+		_post_dodge_window = maxf(0.0, _post_dodge_window - delta)
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(0.0, _dodge_timer - delta)
 		if _dodge_timer == 0.0:
 			_dodge_cooldown_timer = dodge_cooldown
+			if _queued_roll_attack and _mace_equipped and _draw_timer <= 0.0 and _sheathe_timer <= 0.0:
+				_queued_roll_attack = false
+				_start_attack_step(6)
+			else:
+				_post_dodge_window = 0.28
 	var dodging: bool = _dodge_timer > 0.0
 
 	if _draw_timer > 0.0:
@@ -379,7 +423,7 @@ func _physics_process(delta: float) -> void:
 		var cur_atk: Dictionary = ATTACK_DATA[_attack_step]
 		var atk_dur: float = float(cur_atk["duration"])
 		var atk_u: float = _attack_elapsed / maxf(atk_dur, 0.001)
-		if _queued_attack_step > 0 and _attack_step < 3 and atk_u >= float(cur_atk["combo_at"]):
+		if _queued_attack_step > 0 and (_attack_step < 3 or _attack_step >= 5) and atk_u >= float(cur_atk["combo_at"]):
 			_start_attack_step(_queued_attack_step)
 		elif atk_u >= float(cur_atk["move_cancel"]) and input_dir.length() > 0.15:
 			_clear_attack_state()
@@ -392,6 +436,7 @@ func _physics_process(delta: float) -> void:
 
 	var is_moving: bool = (not dodging) and (not drawing) and (not sheathing) and (not attacking) and input_dir.length() > 0.05
 	var is_running: bool = is_moving and wants_sprint and input_dir.y > 0.35
+	_is_running_now = is_running
 	if is_running:
 		_is_crouching = false
 
