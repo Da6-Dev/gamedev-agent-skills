@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/textures/env/courtyard_stone_grid.png" id="2_floor_tex"]
 [ext_resource type="Script" path="res://scripts/ui/locomotion_hud.gd" id="3_hud_gd"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/training_dummy.tscn" id="4_dummy"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/crypt_spider.tscn" id="5_spider"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
 bg_color = Color(0.76, 0.16, 0.16, 1)
@@ -272,6 +273,9 @@ shape = SubResource("BoxShape3D_low_arch")
 
 [node name="TrainingDummy" parent="." instance=ExtResource("4_dummy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
+
+[node name="CryptSpider" parent="." instance=ExtResource("5_spider")]
+transform = Transform3D(-0.780869, 0, 0.624695, 0, 1, 0, -0.624695, 0, -0.780869, 12.5, 0, -14.5)
 
 [node name="LocomotionHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud_gd")

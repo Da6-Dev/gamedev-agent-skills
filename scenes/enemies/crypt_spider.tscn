@@ -1,0 +1,121 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/crypt_spider.gd" id="1_spider_gd"]
+[ext_resource type="PackedScene" path="res://assets/enemies/spider/spider.glb" id="2_spider_glb"]
+[ext_resource type="Material" path="res://assets/enemies/spider/materials/spider_material.tres" id="3_spider_mat"]
+[ext_resource type="Script" path="res://scripts/components/spider_procedural_gait.gd" id="4_gait_gd"]
+[ext_resource type="Script" path="res://scripts/components/health_component.gd" id="5_health_gd"]
+[ext_resource type="Script" path="res://scripts/components/hurtbox_component.gd" id="6_hurtbox_gd"]
+[ext_resource type="Script" path="res://scripts/components/hitbox_component.gd" id="7_hitbox_gd"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_body"]
+radius = 0.44
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hurtbox"]
+radius = 0.62
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fangs"]
+size = Vector3(0.76, 0.56, 0.72)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hp_bg"]
+shading_mode = 0
+albedo_color = Color(0.10, 0.10, 0.12, 0.9)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hp_bg"]
+size = Vector3(0.94, 0.09, 0.03)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hp_fill"]
+shading_mode = 0
+albedo_color = Color(0.86, 0.18, 0.16, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hp_fill"]
+size = Vector3(0.90, 0.06, 0.04)
+
+[node name="CryptSpider" type="CharacterBody3D" groups=["enemies", "lock_on_targets"] node_paths=PackedStringArray("health_comp", "hurtbox", "fang_hitbox", "nav_agent", "gait", "spider_model", "anim_player", "spider_mesh", "hp_bar_pivot", "hp_fill_bar", "lock_on_point", "spit_muzzle", "body_collider")]
+collision_layer = 4
+collision_mask = 7
+floor_stop_on_slope = true
+floor_max_angle = 0.785398
+script = ExtResource("1_spider_gd")
+health_comp = NodePath("HealthComponent")
+hurtbox = NodePath("HurtboxComponent")
+fang_hitbox = NodePath("FangHitbox")
+nav_agent = NodePath("NavigationAgent3D")
+gait = NodePath("ProceduralGait")
+spider_model = NodePath("SpiderModel")
+anim_player = NodePath("SpiderModel/AnimationPlayer")
+spider_mesh = NodePath("SpiderModel/ARM_Spider/Skeleton3D/SM_Spider")
+hp_bar_pivot = NodePath("HPBarPivot")
+hp_fill_bar = NodePath("HPBarPivot/HPBarFill")
+lock_on_point = NodePath("LockOnPoint")
+spit_muzzle = NodePath("SpitMuzzle")
+body_collider = NodePath("CollisionShape3D")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, 0)
+shape = SubResource("SphereShape3D_body")
+
+[node name="SpiderModel" parent="." instance=ExtResource("2_spider_glb")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0, 0)
+
+[node name="SM_Spider" parent="SpiderModel/ARM_Spider/Skeleton3D" index="0"]
+surface_material_override/0 = ExtResource("3_spider_mat")
+
+[node name="AnimationPlayer" parent="SpiderModel" index="1"]
+autoplay = &"Idle"
+
+[node name="LockOnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, -0.05)
+
+[node name="SpitMuzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.40, -0.44)
+
+[node name="HPBarPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+visible = false
+
+[node name="HPBarBg" type="MeshInstance3D" parent="HPBarPivot"]
+mesh = SubResource("BoxMesh_hp_bg")
+surface_material_override/0 = SubResource("StandardMaterial3D_hp_bg")
+
+[node name="HPBarFill" type="MeshInstance3D" parent="HPBarPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.012)
+mesh = SubResource("BoxMesh_hp_fill")
+surface_material_override/0 = SubResource("StandardMaterial3D_hp_fill")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.4
+target_desired_distance = 0.6
+
+[node name="ProceduralGait" type="Node" parent="." node_paths=PackedStringArray("skeleton", "body_root")]
+script = ExtResource("4_gait_gd")
+skeleton = NodePath("../SpiderModel/ARM_Spider/Skeleton3D")
+body_root = NodePath("..")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("5_health_gd")
+max_health = 70.0
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health_component")]
+collision_layer = 64
+collision_mask = 8
+monitoring = false
+script = ExtResource("6_hurtbox_gd")
+health_component = NodePath("../HealthComponent")
+invincibility_duration = 0.06
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.05)
+shape = SubResource("SphereShape3D_hurtbox")
+
+[node name="FangHitbox" type="Area3D" parent="." node_paths=PackedStringArray("owner_body")]
+collision_layer = 32
+collision_mask = 16
+monitoring = false
+monitorable = false
+script = ExtResource("7_hitbox_gd")
+owner_body = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FangHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, -0.58)
+shape = SubResource("BoxShape3D_fangs")

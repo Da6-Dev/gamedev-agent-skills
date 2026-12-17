@@ -28,6 +28,7 @@ func run_all() -> void:
 		"test_soulslike_lock_on_and_hit_stop",
 		"test_attack_hitbox_sync_and_combo_hits",
 		"test_modular_equipment_and_unarmored_base",
+		"test_crypt_spider_gait_attacks_and_death",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -75,6 +76,10 @@ func test_all_project_scenes_and_resources_load() -> bool:
 		"res://scenes/characters/knight_player.tscn",
 		"res://scenes/characters/knight_showcase.tscn",
 		"res://scenes/enemies/training_dummy.tscn",
+		"res://scenes/enemies/crypt_spider.tscn",
+		"res://scenes/enemies/venom_projectile.tscn",
+		"res://assets/enemies/spider/spider.glb",
+		"res://assets/enemies/spider/materials/spider_material.tres",
 		"res://scenes/test/knight_locomotion_test.tscn",
 	]
 	for p: String in paths:
@@ -642,5 +647,115 @@ func test_modular_equipment_and_unarmored_base() -> bool:
 
 	if bus and bus.player_equipment_changed.is_connected(eq_cb):
 		bus.player_equipment_changed.disconnect(eq_cb)
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_crypt_spider_gait_attacks_and_death() -> bool:
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var spider: CryptSpider = arena.get_node_or_null("CryptSpider") as CryptSpider
+	assert_not_null(spider, "CryptSpider placed in knight_locomotion_test arena")
+	assert_true(spider.is_in_group("lock_on_targets"), "CryptSpider registered in lock_on_targets")
+	assert_not_null(spider.gait, "CryptSpider has SpiderProceduralGait")
+	assert_eq(spider.gait.get_leg_count(), 8, "CryptSpider has 8 IK legs bound")
+
+	# Spawns outside initial 11.5m aggro radius so spawn-area tests remain undisturbed
+	assert_true(
+		spider.get_state() == CryptSpider.State.IDLE or spider.get_state() == CryptSpider.State.PATROL,
+		"CryptSpider stays idle/patrolling until Knight approaches"
+	)
+
+	# Move Knight within aggro range (~5.5m from spider) -> engages & steps with procedural IK
+	player.global_position = spider.global_position + Vector3(0.0, 0.0, 5.5)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	await _step_seconds(0.45)
+	assert_true(
+		spider.get_state() == CryptSpider.State.APPROACH or spider.get_state() == CryptSpider.State.STRAFE_SKITTER,
+		"CryptSpider engages Knight when in range"
+	)
+	assert_gt(spider.gait.ik_weight, 0.85, "Procedural gait active during approach/strafe")
+
+	# 1. Ranged Venom Spit telegraph -> projectile spawn
+	var hp_before_spit: float = player.get_health()
+	spider.global_position = player.global_position + Vector3(0.0, 0.0, -5.8)
+	spider.reset_physics_interpolation()
+	spider.look_at(player.global_position, Vector3.UP)
+	spider.trigger_venom_spit()
+	assert_eq(spider.get_state(), CryptSpider.State.TELEGRAPH_SPIT, "state enters TELEGRAPH_SPIT")
+	await _step_seconds(0.68)
+	var found_venom: bool = false
+	for child: Node in arena.get_children():
+		if child is VenomProjectile:
+			found_venom = true
+			break
+	assert_true(found_venom or player.get_health() < hp_before_spit, "VenomSpit launches projectile toward Knight")
+
+	# 2. Melee Telegraph Bite -> Lunge Bite damages Knight
+	for child: Node in arena.get_children():
+		if child is VenomProjectile:
+			child.queue_free()
+	await _step_physics(2)
+	var hp_before_bite: float = player.get_health()
+	spider.global_position = player.global_position + Vector3(0.0, 0.0, -1.55)
+	spider.reset_physics_interpolation()
+	spider.look_at(player.global_position, Vector3.UP)
+	spider.trigger_telegraph_bite()
+	assert_eq(spider.get_state(), CryptSpider.State.TELEGRAPH_BITE, "state enters TELEGRAPH_BITE")
+	await _step_seconds(0.45)
+	assert_eq(spider.get_state(), CryptSpider.State.LUNGE_BITE, "TELEGRAPH_BITE transitions into LUNGE_BITE")
+	await _step_seconds(0.28)
+	assert_lt(player.get_health(), hp_before_bite, "Lunge_Bite damages Knight when not dodging")
+
+	# 3. Lock-on + Knight melee strike triggers Hit_React and then fatal Death
+	# Move Knight safely out of spider spit/bite follow-ups while recovering + drawing mace
+	player.global_position = spider.global_position + Vector3(0.0, 0.0, 14.0)
+	player.reset_physics_interpolation()
+	await _step_seconds(0.85)
+	assert_false(player.is_hit_reacting(), "Knight finished hit_react before counter-attack")
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	assert_true(player.is_mace_equipped(), "Knight drew mace before attacking spider")
+	for child: Node in arena.get_children():
+		if child is VenomProjectile:
+			child.queue_free()
+	spider.velocity = Vector3.ZERO
+	spider.global_position = Vector3(12.5, 0.0, -14.5)
+	spider.reset_physics_interpolation()
+	player.global_position = spider.global_position + Vector3(0.0, 0.0, 1.25)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	player.rotation.y = 0.0
+	var cam: ThirdPersonCamera = player.camera_pivot
+	cam.yaw = 0.0
+	await _step_physics(4)
+	cam.toggle_lock_on()
+	assert_true(cam.is_locked_on(), "Camera locks onto nearby CryptSpider")
+	assert_eq(cam.get_lock_on_target(), spider, "Lock-on chooses closest CryptSpider")
+
+	var spider_hp_before: float = spider.get_health()
+	player.trigger_attack()
+	await _step_seconds(0.45)
+	assert_lt(spider.get_health(), spider_hp_before, "Knight mace swing damages CryptSpider")
+	assert_true(
+		spider.get_state() == CryptSpider.State.HIT_REACT or spider.get_state() == CryptSpider.State.EVADE_HOP,
+		"CryptSpider reacts to hit"
+	)
+
+	# Kill CryptSpider cleanly
+	var defeated_flag: Array[bool] = [false]
+	var defeated_cb := func() -> void: defeated_flag[0] = true
+	spider.defeated.connect(defeated_cb)
+	spider.hurtbox.receive_hit(999.0, Vector3.ZERO)
+	await _step_seconds(0.25)
+	assert_eq(spider.get_state(), CryptSpider.State.DEATH, "CryptSpider enters DEATH at 0 HP")
+	assert_true(defeated_flag[0], "CryptSpider emits defeated signal")
+	assert_false(spider.is_in_group("lock_on_targets"), "Dead CryptSpider leaves lock_on_targets")
+	assert_false(spider.hurtbox.monitorable, "Dead CryptSpider disables hurtbox")
+
+	if spider.defeated.is_connected(defeated_cb):
+		spider.defeated.disconnect(defeated_cb)
 	await _cleanup_arena(arena)
 	return true

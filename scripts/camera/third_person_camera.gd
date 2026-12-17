@@ -241,7 +241,7 @@ func _find_best_lock_on_target(direction_bias: int) -> Node3D:
 
 
 func _is_valid_lock_target(node: Node3D, max_dist: float) -> bool:
-	if not is_instance_valid(node) or not node.is_inside_tree():
+	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group("lock_on_targets"):
 		return false
 	if node.has_method("is_lock_on_valid") and not bool(node.call("is_lock_on_valid")):
 		return false

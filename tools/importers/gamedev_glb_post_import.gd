@@ -19,6 +19,8 @@ const EXTERNAL_MATERIALS: Dictionary = {
 	"M_BaseCloth_Atlas": "res://assets/characters/knight/materials/base_cloth_material.tres",
 	"SM_Cape": "res://assets/characters/knight/materials/cape_material.tres",
 	"M_Cape_Atlas": "res://assets/characters/knight/materials/cape_material.tres",
+	"SM_Spider": "res://assets/enemies/spider/materials/spider_material.tres",
+	"M_Spider_Atlas": "res://assets/enemies/spider/materials/spider_material.tres",
 	"SM_Mace": "res://assets/weapons/mace/materials/mace_material.tres",
 	"SM_BeltChain": "res://assets/weapons/mace/materials/mace_material.tres",
 	"mace": "res://assets/weapons/mace/materials/mace_material.tres",
@@ -34,6 +36,11 @@ const ONE_SHOT_KEYWORDS: Array[String] = [
 	"Sheathe",
 	"Crouch_Down",
 	"Crouch_Up",
+	"Telegraph",
+	"Lunge",
+	"Spit",
+	"Evade",
+	"Death",
 ]
 
 const LOOP_KEYWORDS: Array[String] = [

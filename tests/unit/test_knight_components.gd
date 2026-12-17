@@ -13,6 +13,7 @@ func run_all() -> void:
 		"test_health_and_stamina_components",
 		"test_hurtbox_invincibility",
 		"test_equipment_component_slots_stats_and_hiding",
+		"test_spider_procedural_gait_and_venom",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -329,4 +330,44 @@ func test_equipment_component_slots_stats_and_hiding() -> bool:
 	eq.free()
 	health.free()
 	skel.free()
+	return true
+
+
+func test_spider_procedural_gait_and_venom() -> bool:
+	var spider_packed: PackedScene = load("res://scenes/enemies/crypt_spider.tscn") as PackedScene
+	assert_not_null(spider_packed, "crypt_spider.tscn loads")
+	var spider_inst: Node3D = spider_packed.instantiate() as Node3D
+	var skel: Skeleton3D = spider_inst.get_node("SpiderModel/ARM_Spider/Skeleton3D") as Skeleton3D
+	assert_not_null(skel, "spider skeleton exists")
+
+	var gait := SpiderProceduralGait.new()
+	gait.setup(skel, spider_inst)
+	assert_eq(gait.get_leg_count(), 8, "SpiderProceduralGait binds all 8 spider legs")
+	assert_approx(gait.ik_weight, 1.0, 0.001, "IK starts at weight 1.0")
+
+	gait.set_ik_enabled(false)
+	for _i: int in 20:
+		gait.update_gait(0.02, Vector3.ZERO, 0.0)
+	assert_approx(gait.ik_weight, 0.0, 0.02, "IK blends smoothly to 0.0 for authored combat animations")
+
+	gait.set_ik_enabled(true)
+	for _i: int in 20:
+		gait.update_gait(0.02, Vector3(0.0, 0.0, 3.0), 0.25)
+	assert_approx(gait.ik_weight, 1.0, 0.02, "IK blends back to 1.0 during locomotion")
+
+	# VenomProjectile launch & Hurtbox integration
+	var proj := VenomProjectile.new()
+	var health := HealthComponent.new()
+	health.setup(100.0)
+	var hurtbox := HurtboxComponent.new()
+	hurtbox.health_component = health
+	proj.launch(Vector3.ZERO, Vector3(0.0, 0.0, 10.0), spider_inst, 14.0)
+	proj._on_area_entered(hurtbox)
+	assert_approx(health.current_health, 86.0, 0.01, "VenomProjectile applies configured damage to HurtboxComponent")
+
+	proj.free()
+	hurtbox.free()
+	health.free()
+	gait.free()
+	spider_inst.free()
 	return true
