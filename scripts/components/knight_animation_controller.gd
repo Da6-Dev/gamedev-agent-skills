@@ -59,6 +59,18 @@ func initialize() -> void:
 		_playback.start(&"Idle")
 
 
+func reset_to_idle() -> void:
+	_anim_blend = Vector2.ZERO
+	_turn_blend = 0.0
+	_last_anim_target = &"Idle"
+	if anim_tree:
+		anim_tree.set("parameters/UpperDraw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		anim_tree.set("parameters/UpperSheathe/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		anim_tree.set("parameters/UpperHeal/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	if _playback:
+		_playback.start(&"Idle")
+
+
 func update_blend_parameters(input_dir: Vector2, turn_target: float, blend_speed: float, delta: float) -> void:
 	_anim_blend = _anim_blend.move_toward(input_dir, blend_speed * delta)
 	_turn_blend = move_toward(_turn_blend, turn_target, blend_speed * delta)
@@ -88,7 +100,8 @@ func sync_state_machine(
 	is_moving: bool,
 	is_crouching: bool,
 	is_turning: bool,
-	hit_restart_requested: bool
+	hit_restart_requested: bool,
+	dead: bool = false
 ) -> bool:
 	## Travels to the desired AnimationNodeStateMachine state; returns true if a hit restart was consumed.
 	if not _playback:
@@ -98,7 +111,7 @@ func sync_state_machine(
 	var target_state: StringName = _resolve_target_state(
 		current_node, armed, hitting, dodging, dodge_state, on_floor,
 		jump_starting, landing_active, land_heavy, attacking, attack_state,
-		is_running, is_moving, is_crouching, is_turning
+		is_running, is_moving, is_crouching, is_turning, dead
 	)
 
 	var consumed_hit_restart: bool = false
@@ -130,8 +143,11 @@ func _resolve_target_state(
 	is_running: bool,
 	is_moving: bool,
 	is_crouching: bool,
-	is_turning: bool
+	is_turning: bool,
+	dead: bool = false
 ) -> StringName:
+	if dead:
+		return &"Death"
 	if hitting:
 		return &"Mace_Hit_React" if armed else &"Hit_React"
 	if dodging:
@@ -169,7 +185,9 @@ func _resolve_target_state(
 	return &"Idle_Mace_Combat" if armed else &"Idle"
 
 
-func get_current_anim_state(is_drawing: bool, is_sheathing: bool) -> StringName:
+func get_current_anim_state(is_drawing: bool, is_sheathing: bool, is_healing: bool = false) -> StringName:
+	if is_healing:
+		return &"Heal_Drink"
 	var base_state: StringName = _playback.get_current_node() if _playback else &""
 	if (is_drawing or is_sheathing) and base_state in [&"Idle", &"Idle_Mace_Combat"]:
 		return &"Draw_Mace" if is_drawing else &"Sheathe_Mace"

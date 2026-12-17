@@ -14,6 +14,7 @@ func run_all() -> void:
 		"test_hurtbox_invincibility",
 		"test_equipment_component_slots_stats_and_hiding",
 		"test_spider_procedural_gait_and_venom",
+		"test_audio_and_vfx_managers_synth_and_pools",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -370,4 +371,33 @@ func test_spider_procedural_gait_and_venom() -> bool:
 	health.free()
 	gait.free()
 	spider_inst.free()
+	return true
+
+
+func test_audio_and_vfx_managers_synth_and_pools() -> bool:
+	var am := GameAudioManager.new()
+	am._synthesize_all_streams()
+	assert_eq(am.get_stream_count(), 14, "AudioManager synthesizes all 14 procedural SFX WAV streams")
+	for sfx_name: StringName in [
+		&"mace_swing", &"mace_hit", &"mace_hit_armor", &"knight_step",
+		&"knight_dodge", &"knight_hit", &"knight_heal", &"knight_death",
+		&"spider_step", &"spider_bite_telegraph", &"spider_bite",
+		&"spider_spit", &"venom_impact", &"checkpoint_rest",
+	]:
+		assert_true(am.has_sound(sfx_name), "SFX stream generated: " + String(sfx_name))
+
+	var vm := GameVFXManager.new()
+	vm._build_pools()
+	assert_eq(vm.get_effect_count(), 6, "VFXManager builds all 6 pooled GPUParticles3D effects")
+	for vfx_name: StringName in [&"foot_dust", &"hit_sparks", &"spider_ichor", &"venom_splash", &"heal_burst", &"bonfire_kindled"]:
+		assert_true(vm.has_effect(vfx_name), "VFX pool ready: " + String(vfx_name))
+
+	var trail := WeaponTrail3D.new()
+	trail.set_active(true)
+	trail.clear_trail()
+	assert_false(trail.visible, "WeaponTrail3D hides cleanly on clear_trail()")
+
+	trail.free()
+	vm.free()
+	am.free()
 	return true

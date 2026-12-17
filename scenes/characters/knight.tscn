@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/characters/knight/knight.glb" id="1_knight_glb"]
 [ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="2_knight_mat"]
@@ -6,6 +6,31 @@
 [ext_resource type="PackedScene" path="res://assets/weapons/mace/mace.glb" id="4_mace_glb"]
 [ext_resource type="Material" path="res://assets/characters/knight/materials/base_cloth_material.tres" id="5_base_mat"]
 [ext_resource type="Material" path="res://assets/characters/knight/materials/cape_material.tres" id="6_cape_mat"]
+[ext_resource type="Script" path="res://scripts/vfx/weapon_trail_3d.gd" id="7_trail_gd"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_estus_body"]
+albedo_color = Color(0.95, 0.65, 0.14, 1)
+roughness = 0.25
+emission_enabled = true
+emission = Color(1, 0.68, 0.18, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_estus_body"]
+top_radius = 0.042
+bottom_radius = 0.056
+height = 0.13
+radial_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_estus_neck"]
+albedo_color = Color(0.45, 0.34, 0.18, 1)
+metallic = 0.7
+roughness = 0.35
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_estus_neck"]
+top_radius = 0.022
+bottom_radius = 0.032
+height = 0.05
+radial_segments = 6
 
 [node name="Knight" instance=ExtResource("1_knight_glb")]
 
@@ -144,6 +169,25 @@ visible = false
 
 [node name="SM_Mace" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace" index="0"]
 surface_material_override/0 = ExtResource("3_mace_mat")
+
+[node name="WeaponTrail" type="MeshInstance3D" parent="ARM_Knight/Skeleton3D/RightHandSocket/HeldMace"]
+script = ExtResource("7_trail_gd")
+
+[node name="LeftHandSocket" type="BoneAttachment3D" parent="ARM_Knight/Skeleton3D"]
+bone_name = "LeftHand"
+
+[node name="HealingFlask" type="Node3D" parent="ARM_Knight/Skeleton3D/LeftHandSocket"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0.035)
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="ARM_Knight/Skeleton3D/LeftHandSocket/HealingFlask"]
+mesh = SubResource("CylinderMesh_estus_body")
+surface_material_override/0 = SubResource("StandardMaterial3D_estus_body")
+
+[node name="Neck" type="MeshInstance3D" parent="ARM_Knight/Skeleton3D/LeftHandSocket/HealingFlask"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0)
+mesh = SubResource("CylinderMesh_estus_neck")
+surface_material_override/0 = SubResource("StandardMaterial3D_estus_neck")
 
 [node name="AnimationPlayer" parent="." index="1"]
 autoplay = &"Idle"

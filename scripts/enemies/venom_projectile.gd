@@ -15,6 +15,7 @@ var _impacted: bool = false
 
 
 func _ready() -> void:
+	add_to_group("venom_projectiles")
 	area_entered.connect(_on_area_entered)
 	body_entered.connect(_on_body_entered)
 
@@ -56,6 +57,7 @@ func _on_area_entered(area: Area3D) -> void:
 		var kb: Vector3 = horiz_dir * knockback_speed
 		var hit_applied: Variant = area.call("receive_hit", damage, kb)
 		if hit_applied is bool and hit_applied == true:
+			_emit_impact_fx(Vector3.UP)
 			_impacted = true
 			queue_free()
 
@@ -65,5 +67,15 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body == _owner_body:
 		return
+	_emit_impact_fx(Vector3.UP)
 	_impacted = true
 	queue_free()
+
+
+func _emit_impact_fx(normal_dir: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	var bus: GameEventBus = get_node_or_null("/root/EventBus") as GameEventBus
+	if bus:
+		bus.vfx_requested.emit(&"venom_splash", global_position, normal_dir)
+		bus.sfx_requested.emit(&"venom_impact", global_position)

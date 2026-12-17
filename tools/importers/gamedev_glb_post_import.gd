@@ -34,6 +34,7 @@ const ONE_SHOT_KEYWORDS: Array[String] = [
 	"Hit_React",
 	"Draw",
 	"Sheathe",
+	"Heal",
 	"Crouch_Down",
 	"Crouch_Up",
 	"Telegraph",

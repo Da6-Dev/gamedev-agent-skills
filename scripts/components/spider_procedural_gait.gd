@@ -3,6 +3,8 @@ extends Node
 ## Real-time 8-leg alternating tetrapod stepping + 2-bone analytical IK + ground raycasts for CryptSpider.
 ## Blends smoothly between procedural locomotion (ik_weight=1.0) and authored Blender combat clips (ik_weight=0.0).
 
+signal step_touchdown(world_pos: Vector3)
+
 const LEG_NAMES: Array[String] = ["L_1", "L_2", "L_3", "L_4", "R_1", "R_2", "R_3", "R_4"]
 const GROUP_A_IDS: Array[String] = ["L_1", "R_2", "L_3", "R_4"]
 
@@ -167,6 +169,7 @@ func update_gait(delta: float, world_velocity: Vector3, yaw_rate: float) -> void
 				leg["stepping"] = false
 				leg["step_t"] = 1.0
 				leg["world_foot"] = leg["step_target"]
+				step_touchdown.emit(leg["world_foot"])
 			else:
 				leg["step_t"] = prog
 				var start_p: Vector3 = leg["step_start"]

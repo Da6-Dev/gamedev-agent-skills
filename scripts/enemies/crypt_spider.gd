@@ -81,13 +81,17 @@ var _hit_flash_mat: StandardMaterial3D
 var _telegraph_mat: StandardMaterial3D
 var _prev_yaw: float = 0.0
 var _target_node: Node3D
+var _spawn_transform: Transform3D
+var _event_bus: GameEventBus
 
 
 func _ready() -> void:
 	process_physics_priority = 1
+	_spawn_transform = global_transform
 	_patrol_origin = global_position
 	_patrol_target = global_position
 	_prev_yaw = rotation.y
+	_event_bus = get_node_or_null("/root/EventBus") as GameEventBus
 
 	_resolve_fallback_nodes()
 	_setup_materials()
@@ -161,6 +165,8 @@ func _setup_components() -> void:
 		if skel:
 			gait.setup(skel, self)
 			gait.reset_planted_feet()
+		if not gait.step_touchdown.is_connected(_on_gait_step_touchdown):
+			gait.step_touchdown.connect(_on_gait_step_touchdown)
 	_update_hp_bar()
 
 
@@ -259,8 +265,12 @@ func _enter_state(next_state: State) -> void:
 		State.TELEGRAPH_BITE:
 			_move_velocity = Vector3.ZERO
 			_play_anim(&"Telegraph_Bite", 1.0, 0.08)
+			if _event_bus:
+				_event_bus.sfx_requested.emit(&"spider_bite_telegraph", global_position)
 		State.LUNGE_BITE:
 			_play_anim(&"Lunge_Bite", 1.0, 0.04)
+			if _event_bus:
+				_event_bus.sfx_requested.emit(&"spider_bite", global_position)
 		State.TELEGRAPH_SPIT:
 			_move_velocity = Vector3.ZERO
 			_spit_fired = false
@@ -268,6 +278,8 @@ func _enter_state(next_state: State) -> void:
 		State.SPIT_VENOM:
 			_move_velocity = Vector3.ZERO
 			_play_anim(&"Spit_Venom", 1.0, 0.04)
+			if _event_bus:
+				_event_bus.sfx_requested.emit(&"spider_spit", global_position)
 		State.RECOVER:
 			_move_velocity = Vector3.ZERO
 			_play_anim(&"Idle", 1.0, 0.12)
@@ -479,6 +491,47 @@ func trigger_venom_spit() -> void:
 func trigger_evade_hop() -> void:
 	if _state != State.DEATH:
 		_enter_state(State.EVADE_HOP)
+
+
+func reset_enemy() -> void:
+	## Respawns CryptSpider at its initial spawn transform with full HP, hurtbox, and lock-on restored.
+	global_transform = _spawn_transform
+	_patrol_origin = global_position
+	_patrol_target = global_position
+	_prev_yaw = rotation.y
+	velocity = Vector3.ZERO
+	_move_velocity = Vector3.ZERO
+	_knockback_vel = Vector3.ZERO
+	_spit_cooldown = 0.8
+	_evade_cooldown = 0.0
+	_evade_queued = false
+	_close_hits_taken = 0
+	_flash_timer = 0.0
+	collision_layer = 4
+	collision_mask = 7
+	if body_collider:
+		body_collider.disabled = false
+	if hurtbox:
+		hurtbox.external_invincible = false
+		hurtbox.monitorable = true
+	if fang_hitbox:
+		fang_hitbox.end_swing()
+	if not is_in_group("lock_on_targets"):
+		add_to_group("lock_on_targets")
+	if health_comp:
+		health_comp.reset()
+	if spider_mesh and _base_mat:
+		spider_mesh.set_surface_override_material(0, _base_mat)
+	reset_physics_interpolation()
+	_enter_state(State.IDLE)
+	if gait:
+		gait.reset_planted_feet()
+	_update_hp_bar()
+
+
+func _on_gait_step_touchdown(world_pos: Vector3) -> void:
+	if _state in [State.PATROL, State.APPROACH, State.STRAFE_SKITTER] and _event_bus:
+		_event_bus.sfx_requested.emit(&"spider_step", world_pos)
 
 
 func get_state() -> State:

@@ -29,6 +29,7 @@ func run_all() -> void:
 		"test_attack_hitbox_sync_and_combo_hits",
 		"test_modular_equipment_and_unarmored_base",
 		"test_crypt_spider_gait_attacks_and_death",
+		"test_audio_vfx_heal_bonfire_and_death_respawn",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -78,6 +79,7 @@ func test_all_project_scenes_and_resources_load() -> bool:
 		"res://scenes/enemies/training_dummy.tscn",
 		"res://scenes/enemies/crypt_spider.tscn",
 		"res://scenes/enemies/venom_projectile.tscn",
+		"res://scenes/world/rest_bonfire.tscn",
 		"res://assets/enemies/spider/spider.glb",
 		"res://assets/enemies/spider/materials/spider_material.tres",
 		"res://scenes/test/knight_locomotion_test.tscn",
@@ -101,6 +103,8 @@ func test_post_import_glb_loops_and_materials() -> bool:
 	assert_eq(anim_player.get_animation(&"Mace_Run_Attack").loop_mode, Animation.LOOP_NONE, "Mace_Run_Attack is one-shot")
 	assert_eq(anim_player.get_animation(&"Dodge_Right").loop_mode, Animation.LOOP_NONE, "Dodge_Right is one-shot")
 	assert_eq(anim_player.get_animation(&"Draw_Mace").loop_mode, Animation.LOOP_NONE, "Draw_Mace is one-shot")
+	assert_eq(anim_player.get_animation(&"Heal_Drink").loop_mode, Animation.LOOP_NONE, "Heal_Drink is one-shot")
+	assert_eq(anim_player.get_animation(&"Death").loop_mode, Animation.LOOP_NONE, "Death is one-shot")
 
 	var sm_base_torso: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_BaseTorso") as MeshInstance3D
 	var sm_armor_head: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_Armor_Head") as MeshInstance3D
@@ -757,5 +761,121 @@ func test_crypt_spider_gait_attacks_and_death() -> bool:
 
 	if spider.defeated.is_connected(defeated_cb):
 		spider.defeated.disconnect(defeated_cb)
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_audio_vfx_heal_bonfire_and_death_respawn() -> bool:
+	var bus: GameEventBus = _tree.root.get_node_or_null("EventBus") as GameEventBus
+	var audio_mgr: GameAudioManager = _tree.root.get_node_or_null("AudioManager") as GameAudioManager
+	var vfx_mgr: GameVFXManager = _tree.root.get_node_or_null("VFXManager") as GameVFXManager
+	assert_not_null(audio_mgr, "AudioManager autoload active")
+	assert_not_null(vfx_mgr, "VFXManager autoload active")
+
+	var sfx_events: Array[StringName] = []
+	var vfx_events: Array[StringName] = []
+	var sfx_cb := func(ev: StringName, _pos: Vector3) -> void: sfx_events.append(ev)
+	var vfx_cb := func(ev: StringName, _pos: Vector3, _dir: Vector3) -> void: vfx_events.append(ev)
+	bus.sfx_requested.connect(sfx_cb)
+	bus.vfx_requested.connect(vfx_cb)
+
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+	var dummy: TrainingDummy = arena.get_node("TrainingDummy") as TrainingDummy
+	var spider: CryptSpider = arena.get_node("CryptSpider") as CryptSpider
+	var bonfire: RestBonfire = arena.get_node_or_null("RestBonfire") as RestBonfire
+	assert_not_null(bonfire, "RestBonfire checkpoint placed in courtyard")
+
+	# 1. Estus Heal Flask (cannot heal at full HP; heals after damage + slows walk + updates HUD & FX)
+	assert_false(player.trigger_heal(), "heal rejected when already at full HP")
+	player.health_comp.take_damage(60.0, Vector3.ZERO)
+	await _step_seconds(0.70) # finish Hit_React
+	var hp_before_heal: float = player.get_health()
+	assert_true(player.trigger_heal(), "Estus heal starts after damage")
+	assert_true(player.is_healing(), "Knight is_healing() true while drinking")
+	assert_true(player.healing_flask.visible, "HealingFlask mesh visible in LeftHandSocket")
+	assert_eq(player.get_current_anim_state(), &"Heal_Drink", "HUD/anim state reports Heal_Drink")
+
+	# Can walk slowly while drinking (Dark Souls Estus mobility)
+	player.set_simulated_input(Vector2(0.0, 1.0), true)
+	await _step_seconds(0.48)
+	var heal_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+	assert_lt(heal_spd, player.config.walk_speed * 0.70, "healing slows walk speed cleanly")
+	player.clear_simulated_input()
+
+	assert_approx(player.get_health(), hp_before_heal + player.config.heal_amount, 0.5, "Estus restores 45 HP cleanly")
+	assert_eq(player.get_heal_charges(), 2, "Estus charge decremented 3 -> 2")
+	assert_eq(hud.estus_label.text, "[X] Frasco: 2/3", "HUD Estus counter updated")
+	assert_true(sfx_events.has(&"knight_heal"), "knight_heal SFX emitted")
+	assert_true(vfx_events.has(&"heal_burst"), "heal_burst VFX emitted")
+	await _step_seconds(0.55)
+	assert_false(player.is_healing(), "heal finishes after heal_duration")
+	assert_false(player.healing_flask.visible, "HealingFlask hidden after drinking")
+
+	# 2. Combat VFX & Audio (mace swing + trail + hit sparks on Dummy + dodge dust)
+	player.trigger_dodge_dir(Vector2(1.0, 0.0))
+	await _step_seconds(0.15)
+	assert_true(sfx_events.has(&"knight_dodge"), "dodge SFX emitted")
+	assert_true(vfx_events.has(&"foot_dust"), "dodge dust VFX emitted")
+	await _step_seconds(0.70)
+
+	player.trigger_draw_mace()
+	await _step_seconds(0.95)
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 1.30)
+	player.reset_physics_interpolation()
+	await _step_physics(4)
+	player.trigger_attack()
+	await _step_seconds(0.45)
+	assert_true(sfx_events.has(&"mace_swing"), "mace_swing SFX emitted")
+	assert_true(sfx_events.has(&"mace_hit_armor"), "mace_hit_armor SFX emitted on TrainingDummy")
+	assert_true(vfx_events.has(&"hit_sparks"), "hit_sparks VFX emitted on TrainingDummy")
+
+	# 3. RestBonfire Checkpoint: rest restores HP/Estus AND respawns dead enemies
+	spider.hurtbox.receive_hit(999.0, Vector3.ZERO)
+	await _step_seconds(0.15)
+	assert_eq(spider.get_state(), CryptSpider.State.DEATH, "CryptSpider killed before bonfire rest")
+
+	player.global_position = bonfire.global_position + Vector3(1.1, 0.0, 0.6)
+	player.reset_physics_interpolation()
+	await _step_physics(5)
+	assert_true(bonfire.is_player_in_range(), "RestBonfire detects KnightPlayer in interact zone")
+	assert_true(hud.interact_prompt.visible, "HUD shows bonfire interact prompt")
+
+	bonfire.interact(player)
+	await _step_physics(4)
+	assert_approx(player.get_health(), player.get_max_health(), 0.01, "bonfire rest restores Knight HP to max")
+	assert_eq(player.get_heal_charges(), 3, "bonfire rest refills Estus charges to 3/3")
+	assert_eq(hud.estus_label.text, "[X] Frasco: 3/3", "HUD reflects refilled 3/3 Estus")
+	assert_eq(spider.get_state(), CryptSpider.State.IDLE, "bonfire rest revives dead CryptSpider")
+	assert_approx(spider.get_health(), 70.0, 0.01, "revived CryptSpider has full 70 HP")
+	assert_true(spider.is_in_group("lock_on_targets"), "revived CryptSpider re-enters lock_on_targets")
+	assert_true(sfx_events.has(&"checkpoint_rest"), "checkpoint_rest SFX emitted")
+	assert_true(vfx_events.has(&"bonfire_kindled"), "bonfire_kindled VFX emitted")
+
+	# 4. Player Death -> Death Overlay -> Respawn via HUD RespawnButton (EventBus decoupled)
+	player.health_comp.take_damage(999.0, Vector3.BACK * 2.0)
+	await _step_seconds(0.35)
+	assert_true(player.is_dead(), "Knight enters dead state at 0 HP")
+	assert_eq(player.get_locomotion_state(), &"Death", "AnimationTree transitions to Death state")
+	assert_false(player.hurtbox.monitorable, "dead Knight disables hurtbox")
+	assert_true(hud.death_overlay.visible, "HUD shows VOCE MORREU death overlay")
+	assert_true(sfx_events.has(&"knight_death"), "knight_death SFX emitted")
+	assert_false(player.trigger_heal(), "dead Knight cannot drink Estus")
+
+	hud.respawn_button.pressed.emit()
+	await _step_physics(4)
+	assert_false(player.is_dead(), "Knight revived via HUD RespawnButton -> EventBus.respawn_requested")
+	assert_approx(player.get_health(), player.get_max_health(), 0.01, "respawned Knight at full HP")
+	assert_eq(player.get_heal_charges(), 3, "respawned Knight has full 3 Estus flasks")
+	assert_false(hud.death_overlay.visible, "death overlay hidden after respawn")
+	assert_true(player.get_locomotion_state() in [&"Idle", &"Idle_Mace_Combat"], "AnimationTree returns cleanly to Idle/Combat Idle on respawn")
+	assert_lt(player.global_position.distance_to(bonfire.spawn_point.global_position), 0.35, "Knight respawns at bonfire SpawnPoint")
+
+	if bus.sfx_requested.is_connected(sfx_cb):
+		bus.sfx_requested.disconnect(sfx_cb)
+	if bus.vfx_requested.is_connected(vfx_cb):
+		bus.vfx_requested.disconnect(vfx_cb)
 	await _cleanup_arena(arena)
 	return true

@@ -27,9 +27,11 @@ var _respawn_timer: float = 0.0
 var _counter_swing_timer: float = 0.0
 var _base_torso_mat: StandardMaterial3D
 var _hit_flash_mat: StandardMaterial3D
+var _spawn_transform: Transform3D
 
 
 func _ready() -> void:
+	_spawn_transform = global_transform
 	if not health_comp:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
 	if not hurtbox:
@@ -138,6 +140,17 @@ func _on_health_changed(_current: float, _maximum: float) -> void:
 func _on_died() -> void:
 	_respawn_timer = respawn_delay
 	dummy_defeated.emit()
+
+
+func reset_enemy() -> void:
+	_respawn_timer = 0.0
+	_counter_swing_timer = 0.0
+	if counter_hitbox:
+		counter_hitbox.end_swing()
+	global_transform = _spawn_transform
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	_respawn()
 
 
 func _respawn() -> void:

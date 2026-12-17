@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/locomotion_hud.gd" id="3_hud_gd"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/training_dummy.tscn" id="4_dummy"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/crypt_spider.tscn" id="5_spider"]
+[ext_resource type="PackedScene" path="res://scenes/world/rest_bonfire.tscn" id="6_bonfire"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
 bg_color = Color(0.76, 0.16, 0.16, 1)
@@ -277,6 +278,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
 [node name="CryptSpider" parent="." instance=ExtResource("5_spider")]
 transform = Transform3D(-0.780869, 0, 0.624695, 0, 1, 0, -0.624695, 0, -0.780869, 12.5, 0, -14.5)
 
+[node name="RestBonfire" parent="." instance=ExtResource("6_bonfire")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0, -3.5)
+
 [node name="LocomotionHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud_gd")
 
@@ -322,6 +326,11 @@ layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
 value = 100.0
 show_percentage = false
+
+[node name="EstusLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
+modulate = Color(1, 0.82, 0.32, 1)
+layout_mode = 2
+text = "[X] Frasco: 3/3"
 
 [node name="DebugHintLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
 layout_mode = 2
@@ -379,3 +388,69 @@ offset_right = 2.0
 offset_bottom = 2.0
 mouse_filter = 2
 color = Color(1, 0.95, 0.7, 1)
+
+[node name="InteractPrompt" type="PanelContainer" parent="LocomotionHUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -96.0
+offset_right = 190.0
+offset_bottom = -48.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="LocomotionHUD/InteractPrompt"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 8
+
+[node name="InteractLabel" type="Label" parent="LocomotionHUD/InteractPrompt/Margin"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "[E] Descansar na Fogueira"
+
+[node name="DeathOverlay" type="ColorRect" parent="LocomotionHUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.02, 0.03, 0.78)
+
+[node name="CenterBox" type="CenterContainer" parent="LocomotionHUD/DeathOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="LocomotionHUD/DeathOverlay/CenterBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="DeathTitle" type="Label" parent="LocomotionHUD/DeathOverlay/CenterBox/VBox"]
+modulate = Color(0.92, 0.2, 0.18, 1)
+layout_mode = 2
+theme_override_font_sizes/font_size = 54
+text = "VOCÊ MORREU"
+horizontal_alignment = 1
+
+[node name="DeathSubtitle" type="Label" parent="LocomotionHUD/DeathOverlay/CenterBox/VBox"]
+modulate = Color(0.85, 0.85, 0.88, 0.9)
+layout_mode = 2
+text = "Pressione [Espaço] ou clique abaixo para renascer na fogueira"
+horizontal_alignment = 1
+
+[node name="RespawnButton" type="Button" parent="LocomotionHUD/DeathOverlay/CenterBox/VBox"]
+custom_minimum_size = Vector2(220, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Renascer"

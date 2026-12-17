@@ -11,6 +11,14 @@ extends Resource
 @export var sprint_stamina_drain: float = 12.0
 @export var jump_stamina_cost: float = 12.0
 
+@export_group("Survival & Healing")
+@export_range(1, 10, 1) var max_heal_charges: int = 3
+@export var heal_amount: float = 45.0
+@export var heal_duration: float = 0.933
+@export var heal_apply_time: float = 0.42
+@export_range(0.1, 1.0, 0.05) var heal_move_speed_scale: float = 0.45
+@export var death_duration: float = 1.133
+
 @export_group("Locomotion")
 @export var walk_speed: float = 2.15
 @export var crouch_walk_speed: float = 1.25

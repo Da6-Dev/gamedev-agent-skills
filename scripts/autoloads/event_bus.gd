@@ -16,9 +16,16 @@ signal player_crouch_changed(crouching: bool)
 signal player_health_changed(current: float, maximum: float)
 signal player_stamina_changed(current: float, maximum: float)
 signal player_equipment_changed(equipment_summary: String)
+signal player_heal_changed(charges: int, max_charges: int)
+signal player_died()
+signal player_respawned()
+signal respawn_requested()
+signal checkpoint_prompt_changed(visible: bool, label: String)
+signal checkpoint_rested()
 signal lock_on_target_changed(target: Node3D)
 signal hit_stop_requested(duration: float, time_scale: float)
 signal sfx_requested(event_name: StringName, world_pos: Vector3)
+signal vfx_requested(effect_name: StringName, world_pos: Vector3, normal_or_dir: Vector3)
 
 var hit_stop_enabled: bool = true
 
