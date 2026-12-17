@@ -79,11 +79,11 @@ settings/0/end_bone_name = "Mace_Tip"
 settings/0/center_from = 0
 settings/0/individual_config = false
 settings/0/rotation_axis = 3
-settings/0/radius/value = 0.055
+settings/0/radius/value = 0.032
 settings/0/radius/damping_curve = null
-settings/0/stiffness/value = 0.12
+settings/0/stiffness/value = 0.16
 settings/0/stiffness/damping_curve = null
-settings/0/drag/value = 0.06
+settings/0/drag/value = 0.08
 settings/0/drag/damping_curve = null
 settings/0/gravity/value = 1.15
 settings/0/gravity/damping_curve = null
@@ -93,25 +93,25 @@ settings/0/exclude_collision_count = 0
 
 [node name="HipsCol" type="SpringBoneCollisionCapsule3D" parent="ARM_Knight/Skeleton3D/MaceSpring"]
 bone_name = "Hips"
-radius = 0.155
-height = 0.36
+radius = 0.144
+height = 0.34
 position_offset = Vector3(0, 0.04, 0)
 
 [node name="LeftTassetCol" type="SpringBoneCollisionCapsule3D" parent="ARM_Knight/Skeleton3D/MaceSpring"]
 bone_name = "LeftTasset"
-radius = 0.095
-height = 0.30
+radius = 0.072
+height = 0.28
 position_offset = Vector3(-0.02, 0.14, 0)
 
 [node name="LeftThighCol" type="SpringBoneCollisionCapsule3D" parent="ARM_Knight/Skeleton3D/MaceSpring"]
 bone_name = "LeftUpperLeg"
-radius = 0.105
+radius = 0.088
 height = 0.44
 position_offset = Vector3(0, 0.19, 0)
 
 [node name="LeftShinCol" type="SpringBoneCollisionCapsule3D" parent="ARM_Knight/Skeleton3D/MaceSpring"]
 bone_name = "LeftLowerLeg"
-radius = 0.090
+radius = 0.080
 height = 0.42
 position_offset = Vector3(0, 0.18, 0)
 
