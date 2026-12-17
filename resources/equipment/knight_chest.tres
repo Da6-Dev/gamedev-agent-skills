@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EquipmentItemData" format=3]
+
+[ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="1_xgpc2"]
+[ext_resource type="Script" path="res://scripts/resources/equipment_item_data.gd" id="2_afxbt"]
+
+[resource]
+script = ExtResource("2_afxbt")
+item_id = &"knight_chest"
+display_name = "Peitoral de Aço"
+target_mesh_names = Array[StringName]([&"SM_Armor_Chest"])
+material_override = ExtResource("1_xgpc2")
+damage_reduction = 0.18
+weight = 5.0

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentItemData" format=3]
+
+[ext_resource type="Material" path="res://assets/characters/knight/materials/cape_material.tres" id="1_3hu3e"]
+[ext_resource type="Script" path="res://scripts/resources/equipment_item_data.gd" id="2_jo2rs"]
+
+[resource]
+script = ExtResource("2_jo2rs")
+item_id = &"crimson_cape"
+display_name = "Capa Carmesim"
+slot = 4
+target_mesh_names = Array[StringName]([&"SM_Cape"])
+material_override = ExtResource("1_3hu3e")
+damage_reduction = 0.02
+weight = 0.5

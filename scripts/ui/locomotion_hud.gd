@@ -3,12 +3,14 @@ extends CanvasLayer
 ## Playable HUD with smooth HP/Stamina tweens, lock-on reticle, and F3-toggleable debug telemetry via EventBus.
 
 @export var debug_visible: bool = false
+@export var equipment_visible: bool = false
 @export_range(0.05, 1.0, 0.01) var hp_tween_duration: float = 0.22
 @export_range(0.05, 1.0, 0.01) var stamina_tween_duration: float = 0.16
 
 @onready var panel: PanelContainer = get_node_or_null("Panel") as PanelContainer
 @onready var controls_label: Label = get_node_or_null("Panel/Margin/VBox/ControlsLabel") as Label
 @onready var status_label: Label = get_node_or_null("Panel/Margin/VBox/StatusLabel") as Label
+@onready var equip_label: Label = get_node_or_null("Panel/Margin/VBox/EquipLabel") as Label
 @onready var debug_hint_label: Label = get_node_or_null("Panel/Margin/VBox/BarsRow/DebugHintLabel") as Label
 @onready var health_bar: ProgressBar = get_node_or_null("Panel/Margin/VBox/BarsRow/HealthBar") as ProgressBar
 @onready var stamina_bar: ProgressBar = get_node_or_null("Panel/Margin/VBox/BarsRow/StaminaBar") as ProgressBar
@@ -24,6 +26,7 @@ var _cached_state: StringName = &"Idle"
 var _cached_blend: Vector2 = Vector2.ZERO
 var _cached_speed: float = 0.0
 var _cached_weapon_status: String = "No cinto"
+var _cached_equipment: String = "Roupa Básica (Sem Armadura)"
 
 
 func _ready() -> void:
@@ -43,6 +46,7 @@ func _ready() -> void:
 		_event_bus.player_state_updated.connect(_on_player_state_updated)
 		_event_bus.player_health_changed.connect(_on_player_health_changed)
 		_event_bus.player_stamina_changed.connect(_on_player_stamina_changed)
+		_event_bus.player_equipment_changed.connect(_on_player_equipment_changed)
 		_event_bus.lock_on_target_changed.connect(_on_lock_on_target_changed)
 
 
@@ -59,6 +63,8 @@ func _exit_tree() -> void:
 		_event_bus.player_health_changed.disconnect(_on_player_health_changed)
 	if _event_bus.player_stamina_changed.is_connected(_on_player_stamina_changed):
 		_event_bus.player_stamina_changed.disconnect(_on_player_stamina_changed)
+	if _event_bus.player_equipment_changed.is_connected(_on_player_equipment_changed):
+		_event_bus.player_equipment_changed.disconnect(_on_player_equipment_changed)
 	if _event_bus.lock_on_target_changed.is_connected(_on_lock_on_target_changed):
 		_event_bus.lock_on_target_changed.disconnect(_on_lock_on_target_changed)
 
@@ -66,9 +72,13 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event: InputEventKey = event
-		if key_event.pressed and not key_event.echo and (key_event.keycode == KEY_F3 or key_event.physical_keycode == KEY_F3):
-			toggle_debug()
-			get_viewport().set_input_as_handled()
+		if key_event.pressed and not key_event.echo:
+			if key_event.keycode == KEY_F3 or key_event.physical_keycode == KEY_F3:
+				toggle_debug()
+				get_viewport().set_input_as_handled()
+			elif key_event.keycode == KEY_F4 or key_event.physical_keycode == KEY_F4:
+				toggle_equipment_panel()
+				get_viewport().set_input_as_handled()
 
 
 func toggle_debug() -> void:
@@ -82,6 +92,17 @@ func set_debug_visible(enabled: bool) -> void:
 	_apply_debug_visibility()
 
 
+func toggle_equipment_panel() -> void:
+	set_equipment_visible(not equipment_visible)
+
+
+func set_equipment_visible(enabled: bool) -> void:
+	if equipment_visible == enabled:
+		return
+	equipment_visible = enabled
+	_apply_debug_visibility()
+
+
 func _apply_debug_visibility() -> void:
 	if controls_label:
 		controls_label.visible = debug_visible
@@ -89,8 +110,14 @@ func _apply_debug_visibility() -> void:
 		status_label.visible = debug_visible
 		if debug_visible:
 			_refresh_status_label()
+	if equip_label:
+		equip_label.visible = equipment_visible
+		if equipment_visible:
+			_refresh_equip_label()
 	if debug_hint_label:
-		debug_hint_label.text = "[F3] Ocultar" if debug_visible else "[F3] Debug"
+		var f3_txt: String = "[F3] Ocultar" if debug_visible else "[F3] Debug"
+		var f4_txt: String = "[F4] Ocultar" if equipment_visible else "[F4] Equipar"
+		debug_hint_label.text = "%s  %s" % [f3_txt, f4_txt]
 	if panel:
 		panel.reset_size()
 
@@ -130,6 +157,12 @@ func _refresh_status_label() -> void:
 	status_label.text = "Estado: %s  |  Blend: (%.2f, %.2f)  |  Velocidade: %.2f m/s  |  Clava: %s" % [
 		String(_cached_state), _cached_blend.x, _cached_blend.y, _cached_speed, _cached_weapon_status
 	]
+
+
+func _refresh_equip_label() -> void:
+	if not equip_label:
+		return
+	equip_label.text = "Equipado: %s\nTeclas: 1 Elmo  |  2 Peitoral (Prata/Escuro)  |  3 Braços  |  4 Pernas  |  5 Capa (Carmesim/Azul)  |  6 Set Completo / Básico" % _cached_equipment
 
 
 func _animate_bar(
@@ -185,6 +218,14 @@ func _on_player_stamina_changed(current: float, maximum: float) -> void:
 		return
 	_stamina_target = current
 	_stamina_tween = _animate_bar(stamina_bar, _stamina_tween, current, maximum, stamina_tween_duration)
+
+
+func _on_player_equipment_changed(equipment_summary: String) -> void:
+	_cached_equipment = equipment_summary
+	if equipment_visible:
+		_refresh_equip_label()
+		if panel:
+			panel.reset_size()
 
 
 func _on_lock_on_target_changed(target_node: Node3D) -> void:

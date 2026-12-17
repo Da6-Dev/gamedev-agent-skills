@@ -8,6 +8,7 @@ signal healed(amount: float)
 signal died()
 
 @export_range(1.0, 10000.0, 1.0) var max_health: float = 100.0
+@export_range(0.0, 0.75, 0.01) var damage_reduction: float = 0.0
 
 var current_health: float = 100.0
 var _dead: bool = false
@@ -31,8 +32,11 @@ func reset() -> void:
 func take_damage(amount: float, hit_direction: Vector3 = Vector3.ZERO) -> bool:
 	if _dead or amount <= 0.0:
 		return false
-	current_health = maxf(0.0, current_health - amount)
-	damaged.emit(amount, hit_direction)
+	var mitigated: float = amount * (1.0 - clampf(damage_reduction, 0.0, 0.75))
+	if mitigated <= 0.0:
+		return false
+	current_health = maxf(0.0, current_health - mitigated)
+	damaged.emit(mitigated, hit_direction)
 	health_changed.emit(current_health, max_health)
 	if current_health <= 0.0:
 		_dead = true

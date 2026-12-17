@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EquipmentItemData" format=3]
+
+[ext_resource type="Material" path="res://assets/characters/knight/materials/knight_material.tres" id="1_jae4c"]
+[ext_resource type="Script" path="res://scripts/resources/equipment_item_data.gd" id="2_d66vv"]
+
+[resource]
+script = ExtResource("2_d66vv")
+item_id = &"knight_helmet"
+display_name = "Elmo de Aço"
+slot = 0
+target_mesh_names = Array[StringName]([&"SM_Armor_Head"])
+hides_base_parts = Array[StringName]([&"SM_BaseHead"])
+material_override = ExtResource("1_jae4c")
+damage_reduction = 0.08
+weight = 2.0

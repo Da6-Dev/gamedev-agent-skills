@@ -28,8 +28,18 @@ signal crouch_changed(crouching: bool)
 @export var health_comp: HealthComponent
 @export var stamina_comp: StaminaComponent
 @export var hurtbox: HurtboxComponent
+@export var equipment: EquipmentComponent
 
 const WEAPON_STATUS_TEXTS: Array[String] = ["No cinto", "Na mão", "Sacando...", "Guardando..."]
+const PRESET_PATHS: Dictionary = {
+	&"knight_helmet": "res://resources/equipment/knight_helmet.tres",
+	&"knight_chest": "res://resources/equipment/knight_chest.tres",
+	&"dark_steel_chest": "res://resources/equipment/dark_steel_chest.tres",
+	&"knight_arms": "res://resources/equipment/knight_arms.tres",
+	&"knight_legs": "res://resources/equipment/knight_legs.tres",
+	&"crimson_cape": "res://resources/equipment/crimson_cape.tres",
+	&"royal_cape": "res://resources/equipment/royal_cape.tres",
+}
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _prev_cam_yaw: float = 0.0
@@ -42,6 +52,7 @@ var _last_bus_state: StringName = &""
 var _last_bus_weapon_code: int = -1
 var _last_bus_speed: float = -1.0
 var _last_bus_blend: Vector2 = Vector2(99.0, 99.0)
+var _preset_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -61,6 +72,8 @@ func _ready() -> void:
 			_event_bus.player_health_changed.emit(health_comp.current_health, health_comp.max_health)
 		if stamina_comp:
 			_event_bus.player_stamina_changed.emit(stamina_comp.current_stamina, stamina_comp.max_stamina)
+		if equipment:
+			_event_bus.player_equipment_changed.emit(equipment.get_equipment_summary())
 		_emit_bus_state(true)
 
 
@@ -93,6 +106,8 @@ func _resolve_fallback_nodes() -> void:
 		stamina_comp = get_node_or_null("Components/StaminaComponent") as StaminaComponent
 	if not hurtbox:
 		hurtbox = get_node_or_null("HurtboxComponent") as HurtboxComponent
+	if not equipment:
+		equipment = get_node_or_null("Components/EquipmentComponent") as EquipmentComponent
 
 
 func _setup_components() -> void:
@@ -123,6 +138,14 @@ func _setup_components() -> void:
 		mace_hitbox.end_swing()
 	if hurtbox and health_comp:
 		hurtbox.health_component = health_comp
+	if equipment:
+		if not equipment.skeleton:
+			equipment.skeleton = get_node_or_null("Knight/ARM_Knight/Skeleton3D") as Skeleton3D
+		if not equipment.cape_spring:
+			equipment.cape_spring = get_node_or_null("Knight/ARM_Knight/Skeleton3D/CapeSpring") as SpringBoneSimulator3D
+		if not equipment.health_component:
+			equipment.health_component = health_comp
+		equipment.setup(equipment.skeleton, equipment.cape_spring, health_comp)
 
 
 func _connect_component_signals() -> void:
@@ -155,6 +178,8 @@ func _connect_component_signals() -> void:
 		hurtbox.hurt.connect(_on_hurtbox_hurt)
 	if mace_hitbox and not mace_hitbox.hit.is_connected(_on_mace_hitbox_hit):
 		mace_hitbox.hit.connect(_on_mace_hitbox_hit)
+	if equipment and not equipment.equipment_changed.is_connected(_on_equipment_changed):
+		equipment.equipment_changed.connect(_on_equipment_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -180,6 +205,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("crouch") and is_on_floor() and not dodge_comp.is_dodging() and not combat.is_attacking():
 		locomotion.toggle_crouch(self)
+		get_viewport().set_input_as_handled()
+	elif _handle_equipment_hotkey(event):
 		get_viewport().set_input_as_handled()
 
 
@@ -613,3 +640,107 @@ func _on_mace_hitbox_hit(target_hurtbox: HurtboxComponent, _damage: float) -> vo
 	if _event_bus:
 		_event_bus.hit_stop_requested.emit(0.045, 0.08)
 		_event_bus.sfx_requested.emit(&"mace_hit", target_hurtbox.global_position)
+
+
+func _on_equipment_changed() -> void:
+	if _event_bus and equipment:
+		_event_bus.player_equipment_changed.emit(equipment.get_equipment_summary())
+
+
+func _get_preset(preset_id: StringName) -> EquipmentItemData:
+	var cached: Variant = _preset_cache.get(preset_id, null)
+	if cached is EquipmentItemData:
+		return cached
+	var path: String = String(PRESET_PATHS.get(preset_id, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if res is EquipmentItemData:
+		_preset_cache[preset_id] = res
+		return res
+	return null
+
+
+func equip_item(item: EquipmentItemData) -> void:
+	if equipment:
+		equipment.equip_item(item)
+
+
+func unequip_slot(slot: EquipmentItemData.Slot) -> void:
+	if equipment:
+		equipment.unequip_slot(slot)
+
+
+func clear_equipment() -> void:
+	if equipment:
+		equipment.clear_all()
+
+
+func toggle_full_armor_set() -> void:
+	if not equipment:
+		return
+	if equipment.get_equipped_count() >= 4:
+		equipment.clear_all()
+		return
+	var loadout: Array[EquipmentItemData] = []
+	for preset_id: StringName in [&"knight_helmet", &"knight_chest", &"knight_arms", &"knight_legs", &"crimson_cape"]:
+		var item: EquipmentItemData = _get_preset(preset_id)
+		if item:
+			loadout.append(item)
+	equipment.equip_loadout(loadout)
+
+
+func _cycle_slot_presets(slot: EquipmentItemData.Slot, preset_ids: Array[StringName]) -> void:
+	if not equipment:
+		return
+	var cur: EquipmentItemData = equipment.get_equipped_item(slot)
+	if not cur:
+		var first_item: EquipmentItemData = _get_preset(preset_ids[0])
+		if first_item:
+			equipment.equip_item(first_item)
+		return
+	for i: int in preset_ids.size():
+		var item_i: EquipmentItemData = _get_preset(preset_ids[i])
+		if item_i == cur:
+			if i + 1 < preset_ids.size():
+				var nxt: EquipmentItemData = _get_preset(preset_ids[i + 1])
+				if nxt:
+					equipment.equip_item(nxt)
+			else:
+				equipment.unequip_slot(slot)
+			return
+	equipment.unequip_slot(slot)
+
+
+func _handle_equipment_hotkey(event: InputEvent) -> bool:
+	if not equipment or not (event is InputEventKey):
+		return false
+	var key_ev: InputEventKey = event
+	if not key_ev.pressed or key_ev.echo:
+		return false
+	match key_ev.physical_keycode:
+		KEY_1:
+			var helm: EquipmentItemData = _get_preset(&"knight_helmet")
+			if helm:
+				equipment.toggle_item(helm)
+			return true
+		KEY_2:
+			_cycle_slot_presets(EquipmentItemData.Slot.CHEST, [&"knight_chest", &"dark_steel_chest"])
+			return true
+		KEY_3:
+			var arms: EquipmentItemData = _get_preset(&"knight_arms")
+			if arms:
+				equipment.toggle_item(arms)
+			return true
+		KEY_4:
+			var legs: EquipmentItemData = _get_preset(&"knight_legs")
+			if legs:
+				equipment.toggle_item(legs)
+			return true
+		KEY_5:
+			_cycle_slot_presets(EquipmentItemData.Slot.CAPE, [&"crimson_cape", &"royal_cape"])
+			return true
+		KEY_6:
+			toggle_full_armor_set()
+			return true
+	return false

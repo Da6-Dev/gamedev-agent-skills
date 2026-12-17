@@ -27,6 +27,7 @@ func run_all() -> void:
 		"test_dummy_counter_swing_and_dodge_iframes",
 		"test_soulslike_lock_on_and_hit_stop",
 		"test_attack_hitbox_sync_and_combo_hits",
+		"test_modular_equipment_and_unarmored_base",
 	]
 	for t: String in tests:
 		if await call(t) != true:
@@ -62,6 +63,13 @@ func _step_seconds(seconds: float) -> void:
 func test_all_project_scenes_and_resources_load() -> bool:
 	var paths: Array[String] = [
 		"res://resources/characters/knight_default_stats.tres",
+		"res://resources/equipment/knight_helmet.tres",
+		"res://resources/equipment/knight_chest.tres",
+		"res://resources/equipment/dark_steel_chest.tres",
+		"res://resources/equipment/knight_arms.tres",
+		"res://resources/equipment/knight_legs.tres",
+		"res://resources/equipment/crimson_cape.tres",
+		"res://resources/equipment/royal_cape.tres",
 		"res://assets/characters/knight/knight_anim_tree.tres",
 		"res://scenes/characters/knight.tscn",
 		"res://scenes/characters/knight_player.tscn",
@@ -89,9 +97,15 @@ func test_post_import_glb_loops_and_materials() -> bool:
 	assert_eq(anim_player.get_animation(&"Dodge_Right").loop_mode, Animation.LOOP_NONE, "Dodge_Right is one-shot")
 	assert_eq(anim_player.get_animation(&"Draw_Mace").loop_mode, Animation.LOOP_NONE, "Draw_Mace is one-shot")
 
-	var sm_knight: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_Knight") as MeshInstance3D
+	var sm_base_torso: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_BaseTorso") as MeshInstance3D
+	var sm_armor_head: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_Armor_Head") as MeshInstance3D
+	var sm_cape: MeshInstance3D = knight_inst.get_node("ARM_Knight/Skeleton3D/SM_Cape") as MeshInstance3D
 	var expected_knight_mat: Material = load("res://assets/characters/knight/materials/knight_material.tres") as Material
-	assert_eq(sm_knight.mesh.surface_get_material(0), expected_knight_mat, "SM_Knight uses external knight_material.tres")
+	var expected_base_mat: Material = load("res://assets/characters/knight/materials/base_cloth_material.tres") as Material
+	var expected_cape_mat: Material = load("res://assets/characters/knight/materials/cape_material.tres") as Material
+	assert_eq(sm_armor_head.mesh.surface_get_material(0), expected_knight_mat, "SM_Armor_Head uses external knight_material.tres")
+	assert_eq(sm_base_torso.mesh.surface_get_material(0), expected_base_mat, "SM_BaseTorso uses external base_cloth_material.tres")
+	assert_eq(sm_cape.mesh.surface_get_material(0), expected_cape_mat, "SM_Cape uses external cape_material.tres")
 	knight_inst.free()
 	return true
 
@@ -561,5 +575,72 @@ func test_attack_hitbox_sync_and_combo_hits() -> bool:
 	await _step_seconds(0.45)
 	assert_approx(dummy.get_health(), 100.0, 0.001, "out-of-reach swing does not phantom hit dummy")
 
+	await _cleanup_arena(arena)
+	return true
+
+
+func test_modular_equipment_and_unarmored_base() -> bool:
+	var bus: GameEventBus = _tree.root.get_node_or_null("EventBus") as GameEventBus
+	var eq_events: Array[String] = []
+	var eq_cb := func(summary: String) -> void: eq_events.append(summary)
+	if bus:
+		bus.player_equipment_changed.connect(eq_cb)
+
+	var ctx: Dictionary = await _spawn_arena()
+	var arena: Node3D = ctx["arena"]
+	var player: KnightPlayer = ctx["player"]
+	var hud: LocomotionHUD = arena.get_node("LocomotionHUD") as LocomotionHUD
+	var skel: Skeleton3D = player.get_node("Knight/ARM_Knight/Skeleton3D") as Skeleton3D
+	var cape_spring: SpringBoneSimulator3D = skel.get_node("CapeSpring") as SpringBoneSimulator3D
+	var sm_base_head: MeshInstance3D = skel.get_node("SM_BaseHead") as MeshInstance3D
+	var sm_base_torso: MeshInstance3D = skel.get_node("SM_BaseTorso") as MeshInstance3D
+	var sm_base_arms: MeshInstance3D = skel.get_node("SM_BaseArms") as MeshInstance3D
+	var sm_base_legs: MeshInstance3D = skel.get_node("SM_BaseLegs") as MeshInstance3D
+	var sm_armor_head: MeshInstance3D = skel.get_node("SM_Armor_Head") as MeshInstance3D
+	var sm_armor_chest: MeshInstance3D = skel.get_node("SM_Armor_Chest") as MeshInstance3D
+	var sm_cape: MeshInstance3D = skel.get_node("SM_Cape") as MeshInstance3D
+
+	# 1. Spawns unarmored in basic clothes cleanly, CapeSpring off
+	assert_not_null(player.equipment, "EquipmentComponent wired on KnightPlayer")
+	assert_eq(player.equipment.get_equipped_count(), 0, "KnightPlayer spawns unarmored")
+	assert_true(sm_base_head.visible and sm_base_torso.visible and sm_base_arms.visible and sm_base_legs.visible, "base clothes visible at spawn")
+	assert_false(sm_armor_head.visible or sm_armor_chest.visible or sm_cape.visible, "armor and cape hidden at spawn")
+	assert_false(cape_spring.active, "CapeSpring inactive without cape")
+
+	# 2. Hotkey [6] equips Full Knight Set + Crimson Cape; hides covered base parts; enables CapeSpring
+	var k6 := InputEventKey.new()
+	k6.physical_keycode = KEY_6
+	k6.pressed = true
+	player._unhandled_input(k6)
+	assert_eq(player.equipment.get_equipped_count(), 5, "hotkey 6 equips full 5-slot armor + cape set")
+	assert_true(sm_armor_head.visible and sm_armor_chest.visible and sm_cape.visible, "armor + cape meshes shown")
+	assert_false(sm_base_head.visible or sm_base_arms.visible or sm_base_legs.visible, "covered base meshes hidden (no clipping)")
+	assert_true(sm_base_torso.visible, "base torso stays visible")
+	assert_true(cape_spring.active, "CapeSpring active while cape equipped")
+	assert_gt(float(eq_events.size()), 0.0, "EventBus emitted player_equipment_changed")
+
+	# 3. F4 toggles customization HUD panel cleanly
+	assert_false(hud.equip_label.visible, "HUD equipment bar hidden by default")
+	var f4 := InputEventKey.new()
+	f4.keycode = KEY_F4
+	f4.physical_keycode = KEY_F4
+	f4.pressed = true
+	hud._unhandled_input(f4)
+	assert_true(hud.equip_label.visible, "F4 reveals customization bar")
+	assert_true(hud.equip_label.text.contains("Capa Carmesim"), "HUD shows equipped gear via EventBus")
+
+	# 4. Hotkey [5] cycles Crimson Cape -> Royal Cape -> None; [6] again returns to basic clothes
+	var k5 := InputEventKey.new()
+	k5.physical_keycode = KEY_5
+	k5.pressed = true
+	player._unhandled_input(k5)
+	assert_true(hud.equip_label.text.contains("Capa Azul Real"), "hotkey 5 cycles cape variant")
+	player._unhandled_input(k6)
+	assert_eq(player.equipment.get_equipped_count(), 0, "second hotkey 6 returns to unarmored basic clothes")
+	assert_false(cape_spring.active, "CapeSpring disabled again")
+	assert_true(sm_base_head.visible and sm_base_arms.visible and sm_base_legs.visible, "all base clothes restored")
+
+	if bus and bus.player_equipment_changed.is_connected(eq_cb):
+		bus.player_equipment_changed.disconnect(eq_cb)
 	await _cleanup_arena(arena)
 	return true

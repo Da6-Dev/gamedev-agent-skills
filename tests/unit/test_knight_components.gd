@@ -12,6 +12,7 @@ func run_all() -> void:
 		"test_weapon_draw_sheathe_and_interrupts",
 		"test_health_and_stamina_components",
 		"test_hurtbox_invincibility",
+		"test_equipment_component_slots_stats_and_hiding",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -254,4 +255,78 @@ func test_hurtbox_invincibility() -> bool:
 		child.free()
 	hurtbox.free()
 	health.free()
+	return true
+
+
+func test_equipment_component_slots_stats_and_hiding() -> bool:
+	var skel := Skeleton3D.new()
+	var base_head := MeshInstance3D.new()
+	base_head.name = "SM_BaseHead"
+	var base_torso := MeshInstance3D.new()
+	base_torso.name = "SM_BaseTorso"
+	var base_arms := MeshInstance3D.new()
+	base_arms.name = "SM_BaseArms"
+	var base_legs := MeshInstance3D.new()
+	base_legs.name = "SM_BaseLegs"
+	var armor_head := MeshInstance3D.new()
+	armor_head.name = "SM_Armor_Head"
+	var armor_chest := MeshInstance3D.new()
+	armor_chest.name = "SM_Armor_Chest"
+	var cape_mesh := MeshInstance3D.new()
+	cape_mesh.name = "SM_Cape"
+	var dummy_mesh := BoxMesh.new()
+	for m: MeshInstance3D in [base_head, base_torso, base_arms, base_legs, armor_head, armor_chest, cape_mesh]:
+		m.mesh = dummy_mesh
+		skel.add_child(m)
+
+	var health := HealthComponent.new()
+	health.setup(100.0)
+	var eq := EquipmentComponent.new()
+	eq.setup(skel, null, health)
+
+	# Starts unarmored: base parts visible, armor/cape hidden
+	assert_eq(eq.get_equipped_count(), 0, "starts with 0 equipment")
+	assert_true(base_head.visible and base_torso.visible and base_arms.visible and base_legs.visible, "base clothes visible by default")
+	assert_false(armor_head.visible or armor_chest.visible or cape_mesh.visible, "armor and cape hidden by default")
+	assert_eq(eq.get_equipment_summary(), "Roupa Básica (Sem Armadura)", "summary reports basic outfit")
+
+	var helm: EquipmentItemData = load("res://resources/equipment/knight_helmet.tres") as EquipmentItemData
+	var dark_chest: EquipmentItemData = load("res://resources/equipment/dark_steel_chest.tres") as EquipmentItemData
+	var cape: EquipmentItemData = load("res://resources/equipment/crimson_cape.tres") as EquipmentItemData
+	assert_not_null(helm, "knight_helmet.tres loads")
+	assert_not_null(dark_chest, "dark_steel_chest.tres loads")
+	assert_not_null(cape, "crimson_cape.tres loads")
+
+	# Equip helmet -> hides SM_BaseHead, shows SM_Armor_Head, adds 8% dmg reduction
+	eq.equip_item(helm)
+	assert_true(armor_head.visible, "helmet mesh visible after equip")
+	assert_false(base_head.visible, "base head hidden cleanly under closed helmet")
+	assert_true(base_torso.visible, "torso tunic remains visible")
+	assert_approx(eq.get_total_damage_reduction(), 0.08, 0.001, "helmet defense applied")
+
+	# Equip dark steel chest + cape -> adds +15 max HP, +24% total reduction, applies Dark Steel material override
+	eq.equip_item(dark_chest)
+	eq.equip_item(cape)
+	assert_true(armor_chest.visible and cape_mesh.visible, "chest and cape visible")
+	assert_eq(armor_chest.get_surface_override_material(0), dark_chest.material_override, "dark steel material override applied")
+	assert_approx(health.max_health, 115.0, 0.001, "bonus max_health synced to HealthComponent")
+	assert_true(health.take_damage(100.0), "takes mitigated hit")
+	assert_approx(health.current_health, 115.0 - 68.0, 0.001, "damage mitigated by 32% armor reduction")
+
+	# Unequip helmet -> SM_BaseHead immediately returns while chest+cape remain active
+	eq.unequip_slot(EquipmentItemData.Slot.HEAD)
+	assert_false(armor_head.visible, "helmet hidden on unequip")
+	assert_true(base_head.visible, "base head restored when helmet removed")
+	assert_true(armor_chest.visible and cape_mesh.visible, "other slots untouched")
+
+	# Clear all -> back to unarmored basic clothes
+	eq.clear_all()
+	assert_eq(eq.get_equipped_count(), 0, "clear_all empties all slots")
+	assert_true(base_head.visible and base_torso.visible, "base character restored")
+	assert_false(armor_chest.visible or cape_mesh.visible, "all armor hidden again")
+	assert_approx(health.max_health, 100.0, 0.001, "max_health restored on clear_all")
+
+	eq.free()
+	health.free()
+	skel.free()
 	return true

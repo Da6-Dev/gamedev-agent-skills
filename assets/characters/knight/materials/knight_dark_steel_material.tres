@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/knight/textures/knight_albedo.png" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://assets/characters/knight/textures/knight_metallic.png" id="2_metallic"]
+[ext_resource type="Texture2D" path="res://assets/characters/knight/textures/knight_roughness.png" id="3_roughness"]
+
+[resource]
+resource_name = "M_Knight_DarkSteel"
+albedo_color = Color(0.42, 0.44, 0.50, 1)
+albedo_texture = ExtResource("1_albedo")
+metallic = 1.0
+metallic_texture = ExtResource("2_metallic")
+roughness_texture = ExtResource("3_roughness")
+texture_filter = 0

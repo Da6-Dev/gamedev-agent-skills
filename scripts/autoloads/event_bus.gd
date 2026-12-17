@@ -15,6 +15,7 @@ signal player_crouch_changed(crouching: bool)
 
 signal player_health_changed(current: float, maximum: float)
 signal player_stamina_changed(current: float, maximum: float)
+signal player_equipment_changed(equipment_summary: String)
 signal lock_on_target_changed(target: Node3D)
 signal hit_stop_requested(duration: float, time_scale: float)
 signal sfx_requested(event_name: StringName, world_pos: Vector3)

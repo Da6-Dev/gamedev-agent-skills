@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentItemData" format=3]
+
+[ext_resource type="Material" path="res://assets/characters/knight/materials/knight_dark_steel_material.tres" id="1_ewffd"]
+[ext_resource type="Script" path="res://scripts/resources/equipment_item_data.gd" id="2_mqty7"]
+
+[resource]
+script = ExtResource("2_mqty7")
+item_id = &"dark_steel_chest"
+display_name = "Peitoral Aço Escuro"
+target_mesh_names = Array[StringName]([&"SM_Armor_Chest"])
+material_override = ExtResource("1_ewffd")
+bonus_max_health = 15.0
+damage_reduction = 0.22
+weight = 6.0

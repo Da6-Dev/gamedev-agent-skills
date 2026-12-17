@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/knight_player.gd" id="1_player_gd"]
 [ext_resource type="PackedScene" path="res://scenes/characters/knight.tscn" id="2_knight_tscn"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://scripts/components/stamina_component.gd" id="12_stamina_gd"]
 [ext_resource type="Script" path="res://scripts/components/hurtbox_component.gd" id="13_hurtbox_gd"]
 [ext_resource type="Script" path="res://scripts/components/hitbox_component.gd" id="14_hitbox_gd"]
+[ext_resource type="Script" path="res://scripts/components/equipment_component.gd" id="15_equip_gd"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_knight"]
 radius = 0.34
@@ -26,7 +27,7 @@ height = 1.80
 [sub_resource type="BoxShape3D" id="BoxShape3D_melee_arc"]
 size = Vector3(1.10, 1.20, 0.92)
 
-[node name="KnightPlayer" type="CharacterBody3D" node_paths=PackedStringArray("anim_tree", "camera_pivot", "collision_shape", "belt_mace", "held_mace", "mace_hitbox", "locomotion", "dodge_comp", "combat", "weapon", "anim_controller", "health_comp", "stamina_comp", "hurtbox")]
+[node name="KnightPlayer" type="CharacterBody3D" node_paths=PackedStringArray("anim_tree", "camera_pivot", "collision_shape", "belt_mace", "held_mace", "mace_hitbox", "locomotion", "dodge_comp", "combat", "weapon", "anim_controller", "health_comp", "stamina_comp", "hurtbox", "equipment")]
 collision_layer = 2
 collision_mask = 5
 floor_stop_on_slope = true
@@ -48,6 +49,7 @@ anim_controller = NodePath("Components/AnimationController")
 health_comp = NodePath("Components/HealthComponent")
 stamina_comp = NodePath("Components/StaminaComponent")
 hurtbox = NodePath("HurtboxComponent")
+equipment = NodePath("Components/EquipmentComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
@@ -120,3 +122,9 @@ script = ExtResource("11_health_gd")
 
 [node name="StaminaComponent" type="Node" parent="Components"]
 script = ExtResource("12_stamina_gd")
+
+[node name="EquipmentComponent" type="Node" parent="Components" node_paths=PackedStringArray("skeleton", "cape_spring", "health_component")]
+script = ExtResource("15_equip_gd")
+skeleton = NodePath("../../Knight/ARM_Knight/Skeleton3D")
+cape_spring = NodePath("../../Knight/ARM_Knight/Skeleton3D/CapeSpring")
+health_component = NodePath("../HealthComponent")

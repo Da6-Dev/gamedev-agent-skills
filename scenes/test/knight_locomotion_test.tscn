@@ -322,7 +322,12 @@ show_percentage = false
 [node name="DebugHintLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox/BarsRow"]
 layout_mode = 2
 modulate = Color(0.75, 0.78, 0.85, 0.75)
-text = "[F3] Debug"
+text = "[F3] Debug  [F4] Equipar"
+
+[node name="EquipLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
+visible = false
+layout_mode = 2
+text = "Equipado: Roupa Básica (Sem Armadura)"
 
 [node name="ControlsLabel" type="Label" parent="LocomotionHUD/Panel/Margin/VBox"]
 visible = false
