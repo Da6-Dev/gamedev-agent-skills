@@ -2,66 +2,66 @@
 
 # 🎮 gamedev-agent-skills
 
-**Setup reutilizável de desenvolvimento de jogos assistido por agentes de IA (Godot 4 + Blender).**
+**Reusable AI-agent game development setup (Godot 4 + Blender).**
 
 [![Godot](https://img.shields.io/badge/Godot-4.8%20(Forward%2B)-478CBF?style=for-the-badge&logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![Blender](https://img.shields.io/badge/Blender-3D%20Pipeline-F5792A?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
-[![Skills](https://img.shields.io/badge/Skills-87%20Curated-7C3AED?style=for-the-badge)](#estrutura-do-repositório)
+[![Skills](https://img.shields.io/badge/Skills-87%20Curated-7C3AED?style=for-the-badge)](#repository-structure)
+
+[🇧🇷 Ler em Português](README.pt-BR.md)
 
 </div>
 
 ---
 
-## ✨ O que este repositório contém
+## ✨ What's inside
 
-Este repositório combina duas coisas em um setup pronto para codar:
+This repository combines two things in a ready-to-code setup:
 
-1. **Kit reutilizável de IA (`.agents/` + `AGENTS.md`):** **87 skills curadas** para Godot 4 3D, GDScript, Blender (modelagem, rigging, animação, shaders, direção de arte, testes e engenharia de prompts) + protocolo obrigatório de 8 fases em [`AGENTS.md`](AGENTS.md).
-2. **Protótipo 3D de referência (`project.godot`, `scenes/`, `scripts/`, `assets/`):** ambiente Godot 4.8 (Forward+) com locomoção, combate, animações e pipeline GLB para validar as skills na prática.
+1. **Reusable AI kit (`.agents/` + `AGENTS.md`):** **87 curated skills** for Godot 4 3D, GDScript, Blender (modeling, rigging, animation, shaders, art direction, testing, and prompt engineering) plus a mandatory 8-phase workflow protocol in [`AGENTS.md`](AGENTS.md).
+2. **3D reference prototype (`project.godot`, `scenes/`, `scripts/`, `assets/`):** a Godot 4.8 (Forward+) sandbox featuring locomotion, combat, animations, and a GLB import pipeline used to validate the skills in practice.
 
 ---
 
-## 📂 Estrutura do Repositório
+## 📂 Repository Structure
 
 ```text
 .
-├── AGENTS.md                 # Protocolo obrigatório de 8 fases (planejamento, skills, inspeção visual e testes)
-├── README.md
-├── project.godot             # Configuração do projeto Godot 4.8 (Forward+)
+├── AGENTS.md                 # Mandatory 8-phase protocol (planning, skills, visual review & tests)
+├── README.md                 # English documentation
+├── README.pt-BR.md           # Portuguese documentation
+├── project.godot             # Godot 4.8 (Forward+) project config
 ├── .agents/
-│   └── skills/               # 87 skills curadas (Godot 3D, GDScript, Blender, Direção de Arte)
-│       ├── melhorar-prompt/  # Transforma pedidos curtos em prompts estruturados
+│   └── skills/               # 87 curated skills (Godot 3D, GDScript, Blender, Art Direction)
+│       ├── melhorar-prompt/  # Turns short requests into structured prompts
 │       ├── player-controller/
 │       ├── rigging/
 │       ├── animation/
 │       └── ...
-├── assets/                   # Modelos .glb, materiais .tres, texturas .png e fontes .blend (em source/)
-│   ├── characters/knight/
-│   ├── textures/env/
-│   └── weapons/mace/
-├── docs/                     # Documentação de arquitetura e pipeline
-├── resources/                # Recursos (.tres)
-├── scenes/                   # Cenas .tscn organizadas por domínio (characters/, test/)
-├── scripts/                  # Scripts GDScript (.gd) organizados por domínio
-├── tests/                    # Suíte de testes headless
-└── tools/                    # Scripts auxiliares de pipeline
+├── assets/                   # .glb models, .tres materials, .png textures, .blend sources
+├── docs/                     # Architecture and pipeline notes
+├── resources/                # Godot resources (.tres)
+├── scenes/                   # .tscn scenes organized by domain
+├── scripts/                  # GDScript (.gd) organized by domain
+├── tests/                    # Headless test suite
+└── tools/                    # Pipeline helper scripts
 ```
 
 ---
 
-## 🚀 Como usar
+## 🚀 Getting Started
 
-### Em um novo projeto (somente as skills)
+### Use only the skills in another project
 ```bash
 git clone https://github.com/Da6-Dev/gamedev-agent-skills.git
 ```
-Copie apenas `.agents/` e [`AGENTS.md`](AGENTS.md) para a raiz do seu projeto e invoque as skills no fluxo do agente (ex.: `/player-controller`, `/rigging`, `/melhorar-prompt`).
+Copy `.agents/` and [`AGENTS.md`](AGENTS.md) into the root of your project and invoke skills during your agent workflow (e.g., `/player-controller`, `/rigging`, `/melhorar-prompt`).
 
-### Direto neste repositório (setup completo)
-Abra [`project.godot`](project.godot) no **Godot 4.8+** e trabalhe seguindo as fases descritas em [`AGENTS.md`](AGENTS.md).
+### Open the full 3D reference setup
+Open [`project.godot`](project.godot) in **Godot 4.8+** and follow the phases defined in [`AGENTS.md`](AGENTS.md).
 
 ---
 
-## 🔒 Higiene e Segurança
-- Arquivos `.env*`, chaves, certificados e keystores estão bloqueados no `.gitignore`.
-- Binários e arquivos de teste temporários não são versionados.
+## 🔒 Security & Hygiene
+- `.env*`, keys, certificates, and keystores are excluded via `.gitignore`.
+- Temporary test artifacts are not tracked.
