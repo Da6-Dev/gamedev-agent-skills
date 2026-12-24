@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="cover.png" alt="gamedev-agent-skills cover" width="100%" />
+</p>
+
 <div align="center">
 
 # 🎮 gamedev-agent-skills
