@@ -27,3 +27,17 @@ Thumbs.db
 *.swp
 *.tmp
 *.bak
+
+# Segredos e credenciais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.keystore
+*.jks
+secrets.*
+credentials.json
+serviceAccountKey.json
