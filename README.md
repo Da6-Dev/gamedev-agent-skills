@@ -12,6 +12,7 @@
 [![Blender](https://img.shields.io/badge/Blender-3D%20Pipeline-F5792A?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
 [![Skills](https://img.shields.io/badge/Skills-87%20Curated-7C3AED?style=for-the-badge)](#repository-structure)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![Godot Tests](https://github.com/Da6-Dev/gamedev-agent-skills/actions/workflows/godot-tests.yml/badge.svg)](https://github.com/Da6-Dev/gamedev-agent-skills/actions/workflows/godot-tests.yml)
 
 [🇧🇷 Ler em Português](README.pt-BR.md)
 
